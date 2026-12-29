@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#09090B"/>
+  <rect x="28" y="28" width="456" height="456" fill="none" stroke="#272732" stroke-width="6"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#FF2E93" stroke-width="8" stroke-dasharray="18 14" opacity="0.55"/>
+  <circle cx="256" cy="256" r="152" fill="none" stroke="#FF2E93" stroke-width="4"/>
+  <path d="M28 84V28h56M484 84V28h-56M28 428v56h56M484 428v56h-56" fill="none" stroke="#FF2E93" stroke-width="8"/>
+  <text x="256" y="274" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="112" font-weight="800" fill="#FF2E93" letter-spacing="4">1:45</text>
+  <text x="256" y="328" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="700" fill="#F4F4F5" letter-spacing="10">SURSIS</text>
+</svg>

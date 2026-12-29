@@ -1,0 +1,4960 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#09090B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="1:45 SURSIS">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <title>1:45 DE SURSIS</title>
+  <style>
+    :root {
+      --bg: #09090B;
+      --surface: #14141C;
+      --surface-2: #101016;
+      --border: #272732;
+      --accent: #FF2E93;
+      --accent-soft: rgba(255, 46, 147, 0.14);
+      --text: #F4F4F5;
+      --muted: #8E8EA0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      padding: 14px 14px 36px;
+      border: 2px solid transparent;
+      transition: border-color 160ms ease;
+      overflow-x: hidden;
+    }
+
+    body.glitch { animation: vhsJitter 140ms steps(2) 1; }
+
+    /* Calque bordure pulse-danger fixé au viewport (visible même au scroll à 20 joueurs) */
+    .danger-frame {
+      position: fixed;
+      inset: 0;
+      border: 2px solid var(--accent);
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+    body.pulse-danger .danger-frame { opacity: 1; }
+
+    /* Bouton reprise du rôle d'hôte (si l'hôte est hors ligne) */
+    .claim-host-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: rgba(255, 46, 147, 0.08);
+      border: 1px solid rgba(255, 46, 147, 0.38);
+      font-size: 0.72rem;
+      color: var(--text);
+    }
+    .claim-host-bar.show { display: flex; }
+    .claim-host-bar button {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+
+    @keyframes vhsJitter {
+      0% { transform: translate(0, 0); }
+      33% { transform: translate(-2px, 1px); }
+      66% { transform: translate(2px, -1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Croix discrètes d'angle */
+    .app::before, .app::after {
+      content: '+';
+      position: fixed;
+      top: 6px;
+      font-size: 11px;
+      color: rgba(255, 46, 147, 0.35);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .app::before { left: 8px; }
+    .app::after { right: 8px; }
+
+    .screen { display: none; flex-direction: column; gap: 12px; }
+    .screen.active { display: flex; }
+
+    .title {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-align: center;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .title span { color: var(--text); }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    }
+
+    /* Onde de bordure à la validation (250 ms) */
+    .card.lock-wave, button.lock-wave {
+      animation: lockWave 250ms ease-out 1;
+    }
+    @keyframes lockWave {
+      0% { box-shadow: inset 0 0 0 0 var(--accent); border-color: var(--accent); }
+      55% { box-shadow: inset 0 0 0 2px var(--accent); border-color: var(--accent); }
+      100% { box-shadow: inset 0 0 0 0 transparent; border-color: var(--border); }
+    }
+
+    /* HUD */
+    .hud {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(9, 9, 11, 0.94);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 0 8px;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .hud-timer-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .hud-ring {
+      position: absolute;
+      inset: 0;
+      width: 68px;
+      height: 68px;
+      transform: rotate(-90deg);
+    }
+    .hud-ring-bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 2;
+    }
+    .hud-ring-fg {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2.2;
+      stroke-linecap: butt;
+      transition: stroke-dashoffset 120ms linear;
+    }
+
+    .hud-timer {
+      position: relative;
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: flex-end;
+      flex: 1;
+    }
+
+    .shields-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .mute-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .mute-btn.on { color: var(--text); }
+
+    .label {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .role-tag {
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      font-family: inherit;
+      font-size: 16px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    #code-input { text-transform: uppercase; letter-spacing: 0.22em; text-align: center; }
+
+    button {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+    }
+    button:active:not(:disabled) { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #09090B; }
+    button.ghost { background: transparent; color: var(--muted); font-size: 0.74rem; padding: 9px; }
+    button.small { padding: 7px 10px; font-size: 0.7rem; width: auto; }
+    button:disabled { opacity: 0.38; cursor: not-allowed; }
+
+    .sticky-action {
+      position: sticky;
+      bottom: 8px;
+      background: rgba(9, 9, 11, 0.96);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 0 4px;
+      margin-top: 4px;
+      z-index: 15;
+    }
+
+    .divider {
+      border: none;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+      margin: 4px 0;
+    }
+    .error { min-height: 16px; font-size: 0.75rem; color: var(--accent); text-align: center; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 14px;
+      font-size: 0.74rem;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Lobby */
+    .code-box { text-align: center; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 10px; }
+    .code-value { font-size: 2.3rem; font-weight: 800; letter-spacing: 0.28em; color: var(--accent); }
+    .code-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+
+    .player-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .player-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .player-grid.cols-3 .tile-avatar { display: none; }
+
+    .player-tile {
+      position: relative;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 10px 8px;
+      font-size: 0.78rem;
+      text-align: left;
+      text-transform: none;
+      letter-spacing: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow: visible;
+    }
+    .player-tile.selected {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .player-tile.hunt-selected {
+      border-color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--accent);
+      background: #1B1018;
+    }
+    .player-tile.dead { opacity: 0.3; }
+    .player-tile.offline { opacity: 0.46; border-color: rgba(255, 255, 255, 0.05); }
+    .player-tile.me { border-color: var(--muted); }
+
+    /* 4 équerres roses au tap (140 ms) */
+    .tap-brackets {
+      animation: bracketPop 140ms ease-out 1;
+    }
+    .tap-brackets::before, .tap-brackets::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 8px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 2px 8px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 8px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 2px 8px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 8px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 2px 8px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 8px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 2px 8px no-repeat;
+    }
+    @keyframes bracketPop {
+      0% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+
+    .tile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+    .tile-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .tile-meta {
+      font-size: 0.66rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+    }
+    .kick-btn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 0.68rem;
+      line-height: 1;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; }
+    .stepper { display: flex; align-items: center; gap: 8px; }
+    .stepper button { width: 32px; height: 32px; padding: 0; }
+    .toggle-btn { width: auto; padding: 6px 10px; font-size: 0.72rem; }
+    .toggle-btn.on { border-color: var(--accent); color: var(--accent); }
+
+    /* Questionnaire */
+    .progress-bar {
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 180ms ease;
+    }
+    .quiz-item { border-bottom: 1px solid rgba(255, 255, 255, 0.07); padding-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .quiz-item.answered .quiz-num { color: var(--accent); }
+    .quiz-q { font-size: 0.82rem; line-height: 1.38; }
+    .quiz-num { color: var(--muted); font-size: 0.68rem; letter-spacing: 0.08em; }
+    .quiz-opts { display: flex; flex-direction: column; gap: 6px; }
+    .quiz-opt { padding: 10px; font-size: 0.76rem; text-transform: none; text-align: left; background: var(--bg); font-weight: 500; }
+    .quiz-opt.selected { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+    .quiz-wait-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+    .quiz-wait-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.74rem;
+    }
+
+    /* Dossier ROLE_REVEAL */
+    .dossier-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+      min-height: 240px;
+      justify-content: center;
+      cursor: pointer;
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    }
+    .dossier-card.masked { border-color: var(--border); }
+    .dossier-stamp {
+      font-size: 0.66rem;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 3px 8px;
+      text-transform: uppercase;
+    }
+    .dossier-role {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .dossier-card.masked .dossier-role { color: var(--text); font-size: 1.15rem; letter-spacing: 0.14em; }
+    .dossier-allies {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--bg);
+      padding: 8px 10px;
+      width: 100%;
+      font-size: 0.76rem;
+      color: var(--text);
+    }
+
+    /* INTRO radar */
+    .intro-stage {
+      position: relative;
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      overflow: hidden;
+    }
+    .intro-radar {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .intro-svg {
+      position: absolute;
+      inset: 0;
+      width: 220px;
+      height: 220px;
+      transform: rotate(-90deg);
+    }
+    .intro-ring-track { fill: none; stroke: var(--border); stroke-width: 2; }
+    .intro-ring-dash { fill: none; stroke: rgba(255, 46, 147, 0.25); stroke-width: 1.5; stroke-dasharray: 4 6; }
+    .intro-ring-arc { fill: none; stroke: var(--accent); stroke-width: 3; }
+
+    .intro-reticle {
+      position: absolute;
+      inset: 18px;
+      pointer-events: none;
+      transition: transform 120ms ease-out;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 14px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 1.5px 14px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 14px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 1.5px 14px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 14px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 1.5px 14px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 14px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 1.5px 14px no-repeat;
+    }
+
+    .intro-clock-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+    }
+    .intro-clock {
+      font-size: 3.1rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+    }
+    .intro-clock.glitch-text {
+      text-shadow: -2px 0 rgba(244, 244, 245, 0.7), 2px 0 rgba(255, 46, 147, 0.8);
+    }
+    .intro-centi {
+      font-size: 0.9rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.14em;
+      margin-top: 4px;
+    }
+    .intro-laser {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: var(--accent);
+      transform: scaleX(0);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .intro-laser.fire {
+      opacity: 1;
+      animation: laserSlice 320ms ease-out forwards;
+    }
+    @keyframes laserSlice {
+      0% { transform: scaleX(0); opacity: 1; }
+      65% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .stamp {
+      border: 2px solid var(--accent);
+      color: var(--accent);
+      text-align: center;
+      padding: 10px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      transform: rotate(-2deg);
+      margin: 4px 0;
+      animation: stampIn 220ms ease-out;
+    }
+    @keyframes stampIn {
+      from { transform: scale(1.18) rotate(-2deg); opacity: 0.35; }
+      to { transform: scale(1) rotate(-2deg); opacity: 1; }
+    }
+
+    .clue-box {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 2px solid var(--accent);
+      background: var(--bg);
+      padding: 10px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .clue-box.compact {
+      padding: 8px;
+      font-size: 0.73rem;
+      border-color: var(--border);
+    }
+    .clue-answer { color: var(--accent); font-weight: 800; font-size: 0.88rem; }
+
+    /* Hunt box clairement distincte */
+    .hunt-box {
+      border: 1px solid rgba(255, 46, 147, 0.35);
+      background: #120E14;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .hunt-warn {
+      font-size: 0.68rem;
+      color: var(--accent);
+      line-height: 1.35;
+    }
+
+    /* Buzzer appui long */
+    .buzz-btn {
+      position: relative;
+      overflow: hidden;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #09090B;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .buzz-fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: rgba(9, 9, 11, 0.28);
+      pointer-events: none;
+    }
+    .buzz-btn span { position: relative; z-index: 1; }
+
+    /* Scan Detective */
+    .scan-line { position: relative; overflow: hidden; }
+    .scan-line::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(transparent, rgba(255, 46, 147, 0.14), transparent);
+      animation: scanMove 900ms ease-out 1 forwards;
+      pointer-events: none;
+    }
+    @keyframes scanMove {
+      from { transform: translateY(-100%); }
+      to { transform: translateY(100%); }
+    }
+
+    /* Rideau de scan commun à 0:15 (300 ms) */
+    .curtain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 70;
+      opacity: 0;
+    }
+    .curtain-overlay.active {
+      opacity: 1;
+      animation: curtainSweep 300ms ease-out forwards;
+    }
+    .curtain-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+      box-shadow: 0 18px 40px rgba(255, 46, 147, 0.18);
+    }
+    @keyframes curtainSweep {
+      0% { opacity: 1; background: rgba(9, 9, 11, 0.35); transform: translateY(-10%); }
+      100% { opacity: 0; background: rgba(9, 9, 11, 0); transform: translateY(105%); }
+    }
+
+    /* Croix X Double KO (1,5 s) */
+    .doubleko-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 75;
+    }
+    .doubleko-overlay.active {
+      display: flex;
+      animation: koFade 1500ms ease-out forwards;
+    }
+    .doubleko-overlay svg {
+      width: 190px;
+      height: 190px;
+    }
+    .ko-line {
+      stroke: var(--accent);
+      stroke-width: 12;
+      stroke-linecap: square;
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: koDraw 260ms ease-out forwards;
+    }
+    .ko-line.second { animation-delay: 90ms; }
+    @keyframes koDraw { to { stroke-dashoffset: 0; } }
+    @keyframes koFade {
+      0% { opacity: 1; transform: scale(1.06); }
+      70% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.98); }
+    }
+
+    /* Rewind counter */
+    .rewind-clock {
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: var(--accent);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.08em;
+    }
+
+    /* Duel Split-screen */
+    .duel-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .duel-split.multi { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+    .duel-pane {
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .duel-pane:last-child { border-right: none; }
+    .duel-pane.me { color: var(--accent); }
+
+    /* Bottom sheet (indice IRL & règles) */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+      z-index: 60;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      max-height: 82dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Dossier Spectateur (Fantôme) refondu */
+    .spec-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.72rem;
+      clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    }
+    .spec-panel.open { display: flex; }
+    .spec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .spec-body { display: none; flex-direction: column; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 8px; }
+    .spec-panel.expanded .spec-body { display: flex; }
+    .spec-roles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .spec-chip {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 5px 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+    }
+    .spec-chip.role-KILLER { border-color: var(--accent); color: var(--text); }
+    .spec-chip.role-COMPLICE { border-color: #6E3A54; }
+    .spec-chip.role-DETECTIVE { border-color: #4A4A62; }
+    .spec-chip .badge {
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .spec-chip.role-KILLER .badge { color: var(--accent); }
+    .spec-section-title { font-size: 0.64rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .spec-list { display: flex; flex-direction: column; gap: 3px; }
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 6px;
+      background: var(--bg);
+      border-left: 2px solid var(--border);
+      font-size: 0.69rem;
+    }
+    .spec-row.accent { border-left-color: var(--accent); }
+
+    .list-line { font-size: 0.8rem; line-height: 1.45; }
+    .muted { color: var(--muted); font-size: 0.74rem; line-height: 1.38; }
+    .rules-block { display: flex; flex-direction: column; gap: 5px; font-size: 0.74rem; line-height: 1.45; border-bottom: 1px solid rgba(255, 255, 255, 0.07); padding-bottom: 8px; }
+    .rules-block:last-of-type { border-bottom: none; }
+    .rules-block strong { color: var(--accent); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    /* Résumé lobby non-admin */
+    .lobby-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .lobby-stat {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 10px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .lobby-stat-val { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
+    .lobby-stat-lbl { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .lobby-s5-pill {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: var(--bg);
+      padding: 7px 10px;
+      font-size: 0.74rem;
+      text-align: center;
+      color: var(--text);
+    }
+
+    /* Bannière d'animation d'entrée de phase (brève puis disparaît) */
+    .phase-splash {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(9, 9, 11, 0.86);
+      z-index: 80;
+      pointer-events: none;
+    }
+    .phase-splash.active {
+      display: flex;
+      animation: splashLifecycle 1750ms ease-out forwards;
+    }
+    .phase-splash-card {
+      width: 100%;
+      max-width: 360px;
+      border: 1px solid var(--accent);
+      background: var(--surface);
+      padding: 20px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    .phase-splash-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .phase-splash-sub {
+      font-size: 0.76rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    @keyframes splashLifecycle {
+      0% { opacity: 0; transform: scale(0.96); }
+      14% { opacity: 1; transform: scale(1); }
+      78% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.02); }
+    }
+
+    /* Notification indice IRL payé par la Cible */
+    .irl-alert {
+      border: 1px solid rgba(255, 46, 147, 0.28);
+      border-left: 2px solid var(--accent);
+      background: rgba(255, 46, 147, 0.07);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.76rem;
+      text-align: left;
+      letter-spacing: 0.02em;
+    }
+
+    /* Classement final soigné */
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.78rem;
+    }
+    .rank-row.winner {
+      border-color: var(--accent);
+      background: #161018;
+    }
+    .rank-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .rank-pos {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--muted);
+      min-width: 24px;
+    }
+    .rank-row.winner .rank-pos { color: var(--accent); }
+    .rank-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .rank-status { font-size: 0.64rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .rank-row.winner .rank-status { color: var(--accent); }
+
+    /* =====================================================================
+       UPGRADE DA MILLIMÉTRÉE — PALETTE #09090B / #14141C / #FF2E93 PRÉSERVÉE
+       ===================================================================== */
+    body {
+      background-image:
+        radial-gradient(ellipse 90% 50% at 50% -8%, rgba(255, 46, 147, 0.11), transparent 62%),
+        radial-gradient(ellipse 60% 35% at 50% 108%, rgba(255, 46, 147, 0.05), transparent 60%),
+        linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .hud-timer, .intro-clock, .intro-centi, .rewind-clock, .code-value,
+    .shields-pill, .label, .quiz-num, .rank-pos, .dossier-stamp,
+    .spec-section-title, .splash-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(24, 24, 33, 0.96), rgba(16, 16, 22, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-top-color: rgba(255, 255, 255, 0.14);
+      padding: 16px;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+
+    button {
+      border-radius: 2px;
+      border-color: rgba(255, 255, 255, 0.1);
+      transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.978);
+      border-color: var(--accent);
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #09090B;
+      letter-spacing: 0.1em;
+    }
+
+    input {
+      border-radius: 2px;
+      border-color: rgba(255, 255, 255, 0.1);
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+    input:focus {
+      border-color: var(--accent);
+      background: #0D0D12;
+    }
+
+    /* Hero Login millimétré */
+    .login-shell {
+      min-height: calc(100dvh - 54px);
+      justify-content: center;
+      gap: 22px;
+      padding: 8px 0 14px;
+    }
+    .login-hero {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0 4px;
+    }
+    .hero-emblem {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: heroEnter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .hero-emblem svg {
+      position: absolute;
+      inset: 0;
+      width: 112px;
+      height: 112px;
+    }
+    .hero-spin {
+      transform-origin: 56px 56px;
+      animation: slowSpin 24s linear infinite;
+    }
+    .hero-sweep {
+      transform-origin: 56px 56px;
+      animation: slowSpin 6.5s linear infinite;
+    }
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .hero-core-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: recPulse 2.2s ease-in-out infinite;
+    }
+    .hero-core-text {
+      position: relative;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.48rem;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+    .hero-wordmark {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      animation: heroEnter 680ms 80ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .hero-title {
+      font-size: 2.35rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      line-height: 0.96;
+      color: var(--accent);
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .hero-subline {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: 0.36em;
+      color: var(--text);
+      text-transform: uppercase;
+      padding-left: 0.36em;
+    }
+    .hero-laser-line {
+      width: 100%;
+      max-width: 240px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      transform-origin: center;
+      animation: lineDraw 720ms 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes lineDraw {
+      from { transform: scaleX(0); opacity: 0; }
+      to { transform: scaleX(1); opacity: 0.9; }
+    }
+    .login-card {
+      position: relative;
+      gap: 12px;
+      padding: 18px 16px;
+      animation: heroEnter 680ms 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .login-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 12px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 1.5px 12px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 12px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 1.5px 12px no-repeat;
+      opacity: 0.65;
+    }
+    .login-field { display: flex; flex-direction: column; gap: 6px; }
+    .login-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 2px 0;
+      font-size: 0.62rem;
+      color: var(--muted);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+    .login-divider::before, .login-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    @keyframes heroEnter {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Splash de phase interactif (bouton D'accord requis) */
+    .phase-splash {
+      background: rgba(9, 9, 11, 0.9);
+      backdrop-filter: blur(5px);
+      pointer-events: auto;
+    }
+    .phase-splash.active {
+      display: flex;
+      animation: splashIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .phase-splash-card {
+      gap: 12px;
+      padding: 22px 18px 18px;
+      border-color: var(--accent);
+      background: linear-gradient(180deg, #181822, #101016);
+    }
+    .splash-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.64rem;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .splash-timer {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    @keyframes splashIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* Récap enrichi et stylé */
+    .recap-tagline {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text);
+      font-style: italic;
+      opacity: 0.9;
+    }
+    .recap-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .recap-item {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 2px solid var(--accent);
+      background: var(--bg);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .recap-item.neutral { border-left-color: #4A4A62; }
+    .recap-item.win { border-left-color: var(--accent); background: #161018; }
+    .recap-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .recap-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      border: 1px solid rgba(255, 46, 147, 0.55);
+      background: rgba(255, 46, 147, 0.08);
+      padding: 2px 7px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transform: rotate(-1.5deg);
+    }
+    .recap-badge.alive {
+      color: var(--text);
+      border-color: rgba(255, 46, 147, 0.4);
+      background: rgba(255, 46, 147, 0.05);
+    }
+    .recap-badge.dead {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: rgba(255, 46, 147, 0.12);
+    }
+    .recap-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .recap-footer-pill {
+      align-self: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(9, 9, 11, 0.5);
+      padding: 4px 12px;
+      text-transform: uppercase;
+    }
+
+    /* =====================================================================
+       FINITIONS GLOBALES : TRANSITIONS, RADAR, RÈGLES & CONTRASTE SUBTIL
+       ===================================================================== */
+    .label:empty { display: none; }
+
+    .screen.active {
+      display: flex;
+      animation: screenFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes screenFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Login hero épuré (un seul 1:45 dynamique dans le radar) */
+    .hero-emblem {
+      width: 132px;
+      height: 132px;
+    }
+    .hero-emblem svg {
+      width: 132px;
+      height: 132px;
+    }
+    .hero-spin { transform-origin: 66px 66px; }
+    .hero-sweep { transform-origin: 66px 66px; }
+    .hero-core-text {
+      font-size: 1.72rem;
+      letter-spacing: 0.06em;
+      text-shadow: 0 0 18px rgba(255, 46, 147, 0.22);
+    }
+    .hero-subline {
+      font-size: 1.02rem;
+      font-weight: 800;
+      letter-spacing: 0.42em;
+      padding-left: 0.42em;
+      color: var(--text);
+    }
+    .hero-meta-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      opacity: 0.65;
+    }
+    .hero-meta-dots span {
+      width: 3px;
+      height: 3px;
+      background: var(--muted);
+      transform: rotate(45deg);
+    }
+    .hero-meta-dots span.accent {
+      width: 5px;
+      height: 5px;
+      background: var(--accent);
+      animation: recPulse 2.4s ease-in-out infinite;
+    }
+    .login-rules-btn {
+      width: auto;
+      align-self: center;
+      padding: 8px 16px;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      background: rgba(20, 20, 28, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      animation: heroEnter 680ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .login-rules-btn:hover { color: var(--text); border-color: rgba(255, 46, 147, 0.45); }
+
+    /* Lobby code encadré discrètement */
+    .code-box {
+      position: relative;
+      padding: 12px 10px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-bottom-color: rgba(255, 46, 147, 0.28);
+      background: rgba(9, 9, 11, 0.42);
+    }
+    .code-box::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 10px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 1.5px 10px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 10px 1.5px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 1.5px 10px no-repeat;
+      opacity: 0.55;
+    }
+
+    /* Intro plein écran épurée (sans HUD doublon) */
+    #screen-intro .intro-stage {
+      min-height: calc(100dvh - 64px);
+      background: transparent;
+      border-color: transparent;
+      clip-path: none;
+    }
+    .intro-radar {
+      width: 244px;
+      height: 244px;
+    }
+    .intro-svg {
+      width: 244px;
+      height: 244px;
+    }
+    .intro-clock {
+      font-size: 3.35rem;
+      text-shadow: 0 0 22px rgba(255, 46, 147, 0.24);
+    }
+
+    /* Dossier confidentiel raffiné */
+    .dossier-card {
+      background: linear-gradient(180deg, rgba(20, 20, 28, 0.98), rgba(11, 11, 16, 0.99));
+      transition: border-color 200ms ease, transform 140ms ease;
+    }
+    .dossier-card::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .dossier-card.masked::before { border-color: rgba(255, 46, 147, 0.22); }
+    .dossier-card:active { transform: scale(0.99); }
+
+    /* Bottom sheet raffiné */
+    .sheet {
+      position: relative;
+      background: linear-gradient(180deg, #171721, #0E0E14);
+      border: 1px solid rgba(255, 46, 147, 0.6);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    /* Règles neutres et épurées */
+    .rules-intro {
+      font-size: 0.77rem;
+      line-height: 1.55;
+      color: var(--text);
+      opacity: 0.92;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(9, 9, 11, 0.55);
+    }
+    .rules-step {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.75rem;
+      line-height: 1.55;
+      color: rgba(244, 244, 245, 0.86);
+    }
+    .rules-step:last-of-type { border-bottom: none; padding-bottom: 2px; }
+    .rules-step-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .rules-step-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+    .rules-step-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .rules-step p { margin: 0; }
+    .rules-step em { color: var(--text); font-style: normal; font-weight: 600; }
+    .inline-shield {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      vertical-align: -2px;
+      white-space: nowrap;
+    }
+    .shield-btn-inline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* Splash top vide masqué proprement */
+    .splash-top.is-empty { display: none; }
+
+    /* Compteur anonyme "souhaits de mort" (drôle) */
+    .death-wishes-pill {
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: rgba(9, 9, 11, 0.65);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    /* Bouton sélectionnable "Ne pas tenter" (Chasse au Détective du Tueur) */
+    .killer-skip-tile {
+      margin-top: 2px;
+      padding: 13px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--bg);
+      color: var(--muted);
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .killer-skip-tile.selected {
+      border-style: solid;
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(255, 46, 147, 0.08);
+    }
+
+    /* Micro-contraste des rôles et boutons verrouillés */
+    .role-tag {
+      background: rgba(255, 46, 147, 0.06);
+      letter-spacing: 0.14em;
+    }
+    .player-tile {
+      transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease;
+    }
+    .player-tile.selected {
+      background: rgba(255, 46, 147, 0.08);
+    }
+    .rank-row {
+      transition: border-color 140ms ease;
+    }
+
+    /* Icônes SVG monochromes nettes (zéro emoji kikou) */
+    .svg-ico {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+    .svg-ico.accent { color: var(--accent); }
+    .shields-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mute-btn, .cancel-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .mute-btn.on { color: var(--text); }
+    .cancel-btn { color: var(--muted); }
+    .cancel-btn:hover { color: var(--accent); border-color: rgba(255, 46, 147, 0.55); }
+
+    /* Séquence MISSION_BRIEF (entre calibrage et dossier) */
+    #screen-mission .mission-stage {
+      position: relative;
+      min-height: calc(100dvh - 64px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 20px 14px;
+      overflow: hidden;
+      background: transparent;
+      border-color: transparent;
+      clip-path: none;
+    }
+    .mission-frame {
+      position: relative;
+      width: 100%;
+      max-width: 320px;
+      padding: 36px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(180deg, rgba(20, 20, 28, 0.92), rgba(9, 9, 11, 0.95));
+      overflow: hidden;
+    }
+    .mission-frame::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 18px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 2px 18px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 18px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 2px 18px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 18px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom left / 2px 18px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 18px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 2px 18px no-repeat;
+    }
+    .mission-scan {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: missionScan 1.5s ease-in-out infinite;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    @keyframes missionScan {
+      0% { top: 0%; opacity: 0; }
+      20% { opacity: 0.85; }
+      80% { opacity: 0.85; }
+      100% { top: 100%; opacity: 0; }
+    }
+    .mission-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.66rem;
+      letter-spacing: 0.24em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .mission-title {
+      font-size: 1.28rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .mission-count {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 4.4rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+      min-height: 4.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mission-count.pop {
+      animation: countSlam 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .mission-count.granted {
+      font-size: 1.5rem;
+      letter-spacing: 0.16em;
+      color: var(--text);
+    }
+    @keyframes countSlam {
+      0% { opacity: 0; transform: scale(1.45); }
+      60% { opacity: 1; transform: scale(0.96); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .mission-bar {
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .mission-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+    }
+    .mission-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Transitions cinématiques non-bloquantes entre les temps */
+    .phase-fx {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 78;
+      overflow: hidden;
+    }
+    .phase-fx.active {
+      display: flex;
+      animation: fxLife 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .phase-fx-bg {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.72);
+    }
+    .phase-fx-slash {
+      position: absolute;
+      left: -20%;
+      right: -20%;
+      top: 50%;
+      height: 1px;
+      background: var(--accent);
+      transform: scaleX(0);
+    }
+    .phase-fx.fx-slash .phase-fx-slash {
+      animation: fxSlash 620ms ease-out forwards;
+    }
+    .phase-fx.fx-diag .phase-fx-slash {
+      height: 2px;
+      animation: fxDiag 720ms ease-out forwards;
+    }
+    .phase-fx-ring {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      border: 1.5px solid var(--accent);
+      border-radius: 50%;
+      opacity: 0;
+    }
+    .phase-fx.fx-ring .phase-fx-ring {
+      animation: fxRing 720ms ease-out forwards;
+    }
+    .phase-fx-label {
+      position: relative;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      color: var(--accent);
+      text-transform: uppercase;
+      padding: 10px 18px;
+      border-top: 1px solid rgba(255, 46, 147, 0.5);
+      border-bottom: 1px solid rgba(255, 46, 147, 0.5);
+      background: rgba(9, 9, 11, 0.85);
+      animation: fxLabel 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes fxLife {
+      0% { opacity: 0; }
+      18% { opacity: 1; }
+      72% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes fxSlash {
+      0% { transform: scaleX(0); opacity: 1; }
+      45% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
+    @keyframes fxDiag {
+      0% { transform: rotate(-18deg) scaleX(0); opacity: 1; }
+      50% { transform: rotate(-18deg) scaleX(1); opacity: 1; }
+      100% { transform: rotate(-18deg) scaleX(1); opacity: 0; }
+    }
+    @keyframes fxRing {
+      0% { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(7); opacity: 0; }
+    }
+    @keyframes fxLabel {
+      0% { transform: scale(1.12); letter-spacing: 0.38em; opacity: 0; }
+      25% { transform: scale(1); letter-spacing: 0.24em; opacity: 1; }
+      75% { transform: scale(1); letter-spacing: 0.24em; opacity: 1; }
+      100% { transform: scale(0.96); letter-spacing: 0.28em; opacity: 0; }
+    }
+    .btn-danger {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #09090B;
+    }
+    .marker-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 6px;
+      background: var(--accent);
+      transform: rotate(45deg);
+      vertical-align: 1px;
+    }
+    .marker-dot.muted { background: var(--muted); }
+    /* =====================================================================
+       PACK STUDIO & CONFORT MOBILE (SAFE-AREA, GRAIN, FLIP 3D, CASCADE, STEPPER)
+       ===================================================================== */
+    body {
+      padding-top: max(14px, env(safe-area-inset-top));
+      padding-bottom: max(36px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    /* Texture grain OLED ultra subtile (100 % offline, inline SVG) */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.028;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+    .app { z-index: 2; }
+
+    /* Safe-area sur bottom sheets & sticky actions */
+    .sheet-backdrop {
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+    .sticky-action {
+      bottom: 0;
+      padding: 18px 0 max(8px, env(safe-area-inset-bottom));
+      border-top: none;
+      background: linear-gradient(180deg, rgba(9, 9, 11, 0) 0%, rgba(9, 9, 11, 0.92) 34%, #09090B 100%);
+    }
+
+    /* HUD + fil d'ariane 5 segments de manche */
+    .hud {
+      flex-wrap: wrap;
+      padding-top: max(6px, env(safe-area-inset-top));
+      padding-bottom: 8px;
+    }
+    .hud-stepper {
+      width: 100%;
+      display: none;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      padding-top: 4px;
+    }
+    .hud-stepper.show { display: grid; }
+    .hud-step-seg {
+      height: 2px;
+      background: rgba(255, 255, 255, 0.1);
+      transition: background-color 260ms ease;
+    }
+    .hud-step-seg.done { background: rgba(244, 244, 245, 0.48); }
+    .hud-step-seg.active { background: var(--accent); }
+
+    /* Tension visuelle 15 dernières secondes */
+    body.pulse-danger .hud-ring-fg {
+      filter: drop-shadow(0 0 6px rgba(255, 46, 147, 0.55));
+    }
+    body.pulse-danger #debate-public-clue {
+      border-color: var(--accent);
+    }
+
+    /* Header sticky du Calibrage (aligné dynamiquement sous la vraie hauteur du HUD) */
+    .quiz-sticky-head {
+      position: sticky;
+      top: var(--hud-h, 88px);
+      z-index: 12;
+      background: linear-gradient(180deg, rgba(20, 20, 28, 0.98) 72%, rgba(20, 20, 28, 0));
+      padding: 6px 0 10px;
+      margin: -6px 0 -2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Flip 3D sur la carte Dossier */
+    .dossier-perspective {
+      perspective: 900px;
+      width: 100%;
+    }
+    .dossier-card {
+      position: relative;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+    }
+    .dossier-card.flipping {
+      animation: cardFlip3D 340ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    .dossier-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, transparent 35%, rgba(255, 46, 147, 0.14) 50%, transparent 65%);
+      transform: translateX(-120%);
+    }
+    .dossier-card.flipping::after {
+      animation: cardSheen 420ms ease-out 1;
+    }
+    @keyframes cardFlip3D {
+      0% { transform: rotateY(0deg) scale(1); }
+      45% { transform: rotateY(82deg) scale(0.96); }
+      100% { transform: rotateY(0deg) scale(1); }
+    }
+    @keyframes cardSheen {
+      from { transform: translateX(-120%); }
+      to { transform: translateX(120%); }
+    }
+
+    /* Apparition en cascade (Rapport & Clôture) */
+    .cascade-item {
+      opacity: 0;
+      animation: cascadeIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: calc(var(--i, 0) * 75ms);
+    }
+    @keyframes cascadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Podium #1 mis en scène (Clôture) */
+    .winner-hero {
+      position: relative;
+      border: 1px solid var(--accent);
+      background: linear-gradient(180deg, rgba(255, 46, 147, 0.08), rgba(16, 16, 22, 0.96));
+      padding: 16px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    .winner-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 14px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 2px 14px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 14px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) bottom right / 2px 14px no-repeat;
+    }
+    .winner-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.22em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .winner-name {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: var(--text);
+      line-height: 1.15;
+    }
+    .winner-shields {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text);
+      padding: 3px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(9, 9, 11, 0.6);
+    }
+
+    /* Avatar typographique minimal dans les tuiles */
+    .tile-avatar {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.66rem;
+      font-weight: 800;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.03);
+      text-transform: uppercase;
+    }
+    .player-tile.selected .tile-avatar {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tile-top { justify-content: flex-start; }
+    .tile-name { flex: 1; }
+
+    /* Pop discret à l'arrivée d'un joueur en salle d'attente */
+    .tile-join-pop {
+      animation: tileJoin 460ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+    }
+    @keyframes tileJoin {
+      0% { opacity: 0; transform: scale(0.92); border-color: var(--accent); }
+      60% { opacity: 1; transform: scale(1.02); border-color: var(--accent); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    /* =====================================================================
+       REFONTE INTERROGATOIRE (SALON PRINCIPAL) & FICHES RÔLES
+       ===================================================================== */
+    .target-hero {
+      position: relative;
+      padding: 20px 16px 18px;
+      border: 1px solid rgba(255, 46, 147, 0.36);
+      background:
+        radial-gradient(ellipse 85% 75% at 50% 0%, rgba(255, 46, 147, 0.13), transparent 72%),
+        linear-gradient(180deg, rgba(22, 22, 30, 0.96), rgba(11, 11, 16, 0.98));
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    }
+    .target-hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--accent), var(--accent)) top left / 12px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top left / 2px 12px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 12px 2px no-repeat,
+        linear-gradient(var(--accent), var(--accent)) top right / 2px 12px no-repeat;
+    }
+    .target-hero.is-me {
+      border-color: var(--accent);
+      background:
+        radial-gradient(ellipse 90% 80% at 50% 0%, rgba(255, 46, 147, 0.2), transparent 75%),
+        linear-gradient(180deg, rgba(28, 16, 24, 0.96), rgba(11, 11, 16, 0.98));
+    }
+    .target-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .target-name {
+      font-size: 1.62rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      color: var(--text);
+      line-height: 1.15;
+    }
+    .target-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .debate-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .debate-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: rgba(9, 9, 11, 0.64);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.76rem;
+      line-height: 1.38;
+    }
+    .debate-pill-k {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .debate-pill-v {
+      color: var(--text);
+      text-align: right;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .clue-hero {
+      position: relative;
+      background: linear-gradient(180deg, #12121A, #0B0B10);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 2px solid var(--accent);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 200ms ease;
+    }
+    .clue-hero-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .clue-hero-rule {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(255, 46, 147, 0.42), rgba(255, 255, 255, 0.06), transparent);
+    }
+    .clue-hero-q {
+      font-size: 0.83rem;
+      line-height: 1.46;
+      color: rgba(244, 244, 245, 0.9);
+    }
+    .clue-hero-a {
+      padding: 10px 12px;
+      background: rgba(255, 46, 147, 0.09);
+      border: 1px solid rgba(255, 46, 147, 0.28);
+      color: var(--accent);
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .debate-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .debate-irl-btn {
+      border-color: rgba(255, 46, 147, 0.35);
+      background: rgba(255, 46, 147, 0.06);
+      color: var(--text);
+    }
+    .buzz-btn {
+      padding: 14px 12px;
+      letter-spacing: 0.12em;
+      border-radius: 2px;
+    }
+
+    /* Règles structurées avec présentation des rôles */
+    .rules-group-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-top: 8px;
+      padding-bottom: 5px;
+      background: linear-gradient(90deg, rgba(255, 46, 147, 0.4), transparent) bottom / 100% 1px no-repeat;
+    }
+    .rules-roles-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .rules-role-card {
+      padding: 9px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-left: 2px solid rgba(255, 255, 255, 0.2);
+      background: rgba(9, 9, 11, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.74rem;
+      line-height: 1.48;
+      color: rgba(244, 244, 245, 0.86);
+    }
+    .rules-role-card.accent { border-left-color: var(--accent); }
+    .rules-role-name {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+    .rules-role-card.accent .rules-role-name { color: var(--accent); }
+
+    /* Accessibilité : respect des préférences système */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="danger-frame" class="danger-frame" aria-hidden="true"></div>
+  <main class="app">
+    <!-- HUD -->
+    <header id="hud" class="hud" style="display:none;">
+      <div class="hud-left">
+        <span id="hud-phase" class="label">--</span>
+        <span id="hud-round" class="muted" style="font-size:0.66rem;"></span>
+      </div>
+      <div class="hud-timer-wrap">
+        <svg class="hud-ring" viewBox="0 0 68 68">
+          <circle class="hud-ring-bg" cx="34" cy="34" r="30"></circle>
+          <circle id="hud-ring-fg" class="hud-ring-fg" cx="34" cy="34" r="30" stroke-dasharray="188.496" stroke-dashoffset="0"></circle>
+        </svg>
+        <span id="hud-timer" class="hud-timer">--:--</span>
+      </div>
+      <div class="hud-right">
+        <span id="hud-shields" class="shields-pill"></span>
+        <button id="btn-mute" class="mute-btn on" title="Son" aria-label="Son"></button>
+        <button id="btn-cancel-game" class="cancel-btn" title="Annuler la partie" aria-label="Annuler la partie" style="display:none;">
+          <svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="hud-stepper" class="hud-stepper" aria-hidden="true">
+        <div class="hud-step-seg"></div>
+        <div class="hud-step-seg"></div>
+        <div class="hud-step-seg"></div>
+        <div class="hud-step-seg"></div>
+        <div class="hud-step-seg"></div>
+      </div>
+    </header>
+
+    <!-- BANNIÈRE REPRISE D'HÔTE (SI HÔTE HORS LIGNE) -->
+    <div id="claim-host-bar" class="claim-host-bar">
+      <span>Hôte hors ligne</span>
+      <button id="btn-claim-host" class="primary">Reprendre le rôle d'hôte</button>
+    </div>
+
+    <!-- DOSSIER SPECTATEUR -->
+    <aside id="spec-panel" class="spec-panel expanded">
+      <div class="spec-header">
+        <span class="label" style="color:var(--text);"><span class="marker-dot"></span>Supervision spectateur</span>
+        <button id="btn-spec-toggle" class="small ghost" style="padding:3px 7px;border:1px solid var(--border);">Masquer</button>
+      </div>
+      <div id="spec-body" class="spec-body"></div>
+    </aside>
+
+    <!-- LOGIN -->
+    <section id="screen-login" class="screen active">
+      <div class="login-shell">
+        <div class="login-hero">
+          <div class="hero-emblem" aria-hidden="true">
+            <svg viewBox="0 0 132 132">
+              <circle cx="66" cy="66" r="62" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"></circle>
+              <circle cx="66" cy="66" r="46" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"></circle>
+              <g stroke="rgba(255,255,255,0.22)" stroke-width="1">
+                <line x1="66" y1="4" x2="66" y2="10"></line>
+                <line x1="66" y1="122" x2="66" y2="128"></line>
+                <line x1="4" y1="66" x2="10" y2="66"></line>
+                <line x1="122" y1="66" x2="128" y2="66"></line>
+              </g>
+              <g stroke="rgba(255,255,255,0.12)" stroke-width="1">
+                <line x1="97" y1="12.3" x2="94.5" y2="16.6"></line>
+                <line x1="119.7" y1="35" x2="115.4" y2="37.5"></line>
+                <line x1="119.7" y1="97" x2="115.4" y2="94.5"></line>
+                <line x1="97" y1="119.7" x2="94.5" y2="115.4"></line>
+                <line x1="35" y1="119.7" x2="37.5" y2="115.4"></line>
+                <line x1="12.3" y1="97" x2="16.6" y2="94.5"></line>
+                <line x1="12.3" y1="35" x2="16.6" y2="37.5"></line>
+                <line x1="35" y1="12.3" x2="37.5" y2="16.6"></line>
+              </g>
+              <circle class="hero-spin" cx="66" cy="66" r="56" fill="none" stroke="rgba(255,46,147,0.42)" stroke-width="1.4" stroke-dasharray="10 14"></circle>
+              <g class="hero-sweep">
+                <circle cx="66" cy="66" r="49" fill="none" stroke="#FF2E93" stroke-width="2" stroke-dasharray="52 256"></circle>
+                <circle cx="115" cy="66" r="2.2" fill="#FF2E93"></circle>
+              </g>
+            </svg>
+            <span class="hero-core-text">1:45</span>
+          </div>
+          <div class="hero-wordmark">
+            <h1 class="hero-subline">DE SURSIS</h1>
+          </div>
+          <div class="hero-laser-line"></div>
+          <div class="hero-meta-dots" aria-hidden="true">
+            <span></span>
+            <span class="accent"></span>
+            <span></span>
+          </div>
+        </div>
+        <div class="card login-card">
+          <div class="login-field">
+            <label class="label" for="pseudo-input">Pseudo</label>
+            <input id="pseudo-input" type="text" maxlength="16" placeholder="Ton nom de code" autocomplete="off">
+          </div>
+          <button id="btn-create" class="primary">Créer une salle</button>
+          <div class="login-divider">ou rejoindre</div>
+          <div class="login-field">
+            <label class="label" for="code-input">Code de salle</label>
+            <input id="code-input" type="text" maxlength="5" placeholder="ABCD" autocomplete="off">
+          </div>
+          <button id="btn-join">Rejoindre la salle</button>
+        </div>
+        <button id="btn-open-rules-login" class="login-rules-btn">Rappel des règles</button>
+        <p id="login-error" class="error"></p>
+      </div>
+    </section>
+
+    <!-- LOBBY -->
+    <section id="screen-lobby" class="screen">
+      <div>
+        <h1 class="title">1:45 <span>DE SURSIS</span></h1>
+      </div>
+      <div class="card">
+        <div class="code-box">
+          <div class="label">Code de salle</div>
+          <div id="lobby-code" class="code-value">----</div>
+          <div class="code-actions">
+            <button id="btn-copy-link" class="small">Copier le lien</button>
+            <button id="btn-open-rules" class="small ghost" style="border:1px solid var(--border);">Règles</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="label">Joueurs</span>
+          <span id="player-count" class="label">0 / 20</span>
+        </div>
+        <div id="lobby-players" class="player-grid"></div>
+      </div>
+      <div id="lobby-admin-card" class="card" style="display:none;">
+        <div class="setting-row">
+          <span class="label">Menu admin</span>
+          <span id="civils-preview" class="muted" style="font-size:0.68rem;"></span>
+        </div>
+        <div class="setting-row">
+          <span>Complices</span>
+          <div class="stepper">
+            <button id="btn-comp-minus">−</button>
+            <span id="setting-complices">1</span>
+            <button id="btn-comp-plus">+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Détectives</span>
+          <div class="stepper">
+            <button id="btn-det-minus">−</button>
+            <span id="setting-detectifs">1</span>
+            <button id="btn-det-plus">+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Spectateur révélé</span>
+          <button id="btn-spectator-toggle" class="toggle-btn on">ON</button>
+        </div>
+        <div class="setting-row">
+          <span>Manche spéciale à 5</span>
+          <button id="btn-special5-toggle" class="toggle-btn on">ON</button>
+        </div>
+      </div>
+      <div id="lobby-player-summary" class="card" style="display:none;">
+        <div class="lobby-summary-grid">
+          <div class="lobby-stat">
+            <span class="lobby-stat-val">1</span>
+            <span class="lobby-stat-lbl">Tueur</span>
+          </div>
+          <div class="lobby-stat">
+            <span id="summary-complices" class="lobby-stat-val">1</span>
+            <span id="summary-complices-lbl" class="lobby-stat-lbl">Complice</span>
+          </div>
+          <div class="lobby-stat">
+            <span id="summary-detectifs" class="lobby-stat-val">1</span>
+            <span id="summary-detectifs-lbl" class="lobby-stat-lbl">Détective</span>
+          </div>
+        </div>
+        <div id="summary-special5" class="lobby-s5-pill">Manche spéciale à 5 : ON</div>
+      </div>
+      <button id="btn-start" class="primary" style="display:none;">Lancer la partie</button>
+      <p id="lobby-wait-host" class="muted" style="text-align:center;display:none;">En attente de l'hôte…</p>
+      <p id="lobby-error" class="error"></p>
+      <button id="btn-leave" class="ghost">Quitter la salle</button>
+    </section>
+
+    <!-- QUESTIONNAIRE -->
+    <section id="screen-quiz" class="screen">
+      <div class="card">
+        <div class="quiz-sticky-head">
+          <div class="setting-row">
+            <div class="label" id="quiz-progress">Calibrage</div>
+            <div class="label" id="quiz-answered">0 / 8</div>
+          </div>
+          <div class="progress-bar"><div id="quiz-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div id="quiz-container" style="display:flex;flex-direction:column;gap:12px;"></div>
+        <div id="quiz-wait-box" style="display:none;">
+          <p class="list-line" style="text-align:center;">Réponses enregistrées. En attente de la table…</p>
+          <div id="quiz-wait-list" class="quiz-wait-list"></div>
+        </div>
+        <div id="quiz-sticky" class="sticky-action">
+          <button id="btn-quiz-submit" class="primary">Valider mes réponses</button>
+        </div>
+        <p id="quiz-error" class="error"></p>
+      </div>
+    </section>
+
+    <!-- MISSION BRIEF (entre calibrage et dossier) -->
+    <section id="screen-mission" class="screen">
+      <div class="mission-stage">
+        <div class="mission-frame">
+          <div class="mission-scan"></div>
+          <span class="mission-kicker">Transmission sécurisée</span>
+          <div id="mission-title" class="mission-title">Mission secrète en cours</div>
+          <div id="mission-count" class="mission-count"></div>
+          <div class="mission-bar"><div id="mission-bar-fill" class="mission-bar-fill"></div></div>
+          <span id="mission-sub" class="mission-sub">Initialisation du dossier</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROLE REVEAL (DOSSIER AVANT MANCHE) -->
+    <section id="screen-role-reveal" class="screen">
+      <div class="card" style="gap:12px;">
+        <div class="setting-row">
+          <span id="reveal-round-label" class="label">Manche 1</span>
+          <span id="reveal-badge" class="label" style="color:var(--accent);"></span>
+        </div>
+        <div class="dossier-perspective">
+          <div id="dossier-card" class="dossier-card masked">
+            <div id="dossier-stamp" class="dossier-stamp">Dossier confidentiel</div>
+            <div id="dossier-role" class="dossier-role">Appuie pour révéler</div>
+            <p id="dossier-desc" class="muted" style="display:none;"></p>
+            <div id="dossier-allies" class="dossier-allies" style="display:none;"></div>
+          </div>
+        </div>
+        <button id="btn-start-round" class="primary" style="display:none;">Lancer la manche</button>
+        <p id="reveal-wait" class="muted" style="text-align:center;display:none;">En attente de l'hôte pour lancer la manche…</p>
+      </div>
+    </section>
+
+    <!-- INTRO -->
+    <section id="screen-intro" class="screen">
+      <div class="card intro-stage">
+        <div class="label" style="letter-spacing:0.18em;">Synchronisation</div>
+        <div class="intro-radar">
+          <svg class="intro-svg" viewBox="0 0 220 220">
+            <circle class="intro-ring-track" cx="110" cy="110" r="96"></circle>
+            <circle class="intro-ring-dash" cx="110" cy="110" r="84"></circle>
+            <g stroke="rgba(255,255,255,0.2)" stroke-width="1.2">
+              <line x1="110" y1="6" x2="110" y2="12"></line>
+              <line x1="110" y1="208" x2="110" y2="214"></line>
+              <line x1="6" y1="110" x2="12" y2="110"></line>
+              <line x1="208" y1="110" x2="214" y2="110"></line>
+            </g>
+            <circle id="intro-ring-arc" class="intro-ring-arc" cx="110" cy="110" r="96" stroke-dasharray="603.186" stroke-dashoffset="0"></circle>
+          </svg>
+          <div id="intro-reticle" class="intro-reticle"></div>
+          <div class="intro-clock-box">
+            <div id="intro-clock" class="intro-clock">1:45</div>
+            <div id="intro-centi" class="intro-centi">.00</div>
+          </div>
+        </div>
+        <div id="intro-laser" class="intro-laser"></div>
+        <div id="intro-sub" class="muted" style="letter-spacing:0.14em;text-transform:uppercase;font-size:0.68rem;">Initialisation</div>
+      </div>
+    </section>
+
+    <!-- OPENING -->
+    <section id="screen-opening" class="screen">
+      <div class="card" id="opening-card">
+        <div id="opening-role" class="role-tag">RÔLE</div>
+        <p id="opening-desc" class="list-line"></p>
+        <div id="opening-scan-result" class="clue-box" style="display:none;"></div>
+        <div id="opening-grid" class="player-grid"></div>
+        <div id="opening-sticky" class="sticky-action">
+          <button id="btn-opening-lock" class="primary">Verrouiller</button>
+        </div>
+        <p id="opening-wait" class="muted" style="text-align:center;display:none;">Verrouillé. Attends la fin des 20 s…</p>
+      </div>
+    </section>
+
+    <!-- SHIELD WINDOW -->
+    <section id="screen-shield" class="screen">
+      <div class="card" id="shield-card">
+        <div class="label" style="text-align:center;color:var(--text);">Souhaitez-vous utiliser un <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> ?</div>
+        <div class="two-col">
+          <button id="btn-shield-protect" class="shield-btn-inline"><svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>Protéger</button>
+          <button id="btn-shield-pass">Passer</button>
+        </div>
+        <p id="shield-wait" class="muted" style="text-align:center;display:none;">Choix verrouillé</p>
+      </div>
+    </section>
+
+    <!-- REWIND -->
+    <section id="screen-rewind" class="screen">
+      <div class="card" style="gap:12px;">
+        <div class="stamp">INTERCEPTION</div>
+        <div id="rewind-clock" class="rewind-clock">0:15</div>
+        <p id="rewind-text" class="list-line" style="text-align:center;"></p>
+        <div class="recap-item neutral" style="text-align:center;">
+          <span class="recap-sub">Tous les rôles vont être redistribués.</span>
+        </div>
+        <button id="btn-rewind-continue" class="primary" style="display:none;">Redistribuer les rôles</button>
+        <p id="rewind-wait" class="muted" style="text-align:center;display:none;">En attente de l'hôte…</p>
+      </div>
+    </section>
+
+    <!-- DEBATE -->
+    <section id="screen-debate" class="screen">
+      <div class="card" style="gap:12px;">
+        <div id="debate-target-hero" class="target-hero">
+          <span id="debate-kicker" class="target-kicker">En sursis</span>
+          <div id="debate-banner" class="target-name">--</div>
+          <div id="debate-target-sub" class="target-sub" style="display:none;"></div>
+        </div>
+        <div id="debate-meta-grid" class="debate-meta-grid">
+          <div class="debate-pill">
+            <span class="debate-pill-k">Défense</span>
+            <span id="debate-shields" class="debate-pill-v"></span>
+          </div>
+          <div id="debate-death-wishes-row" class="debate-pill" style="display:none;">
+            <span class="debate-pill-k">Souhaits</span>
+            <span id="debate-death-wishes" class="debate-pill-v"></span>
+          </div>
+        </div>
+        <div id="debate-public-clue" class="clue-hero" style="display:none;">
+          <div class="clue-hero-head">
+            <span>Indice public du Tueur</span>
+          </div>
+          <div class="clue-hero-rule"></div>
+          <div id="debate-clue-q" class="clue-hero-q"></div>
+          <div id="debate-clue-a" class="clue-hero-a"></div>
+        </div>
+        <div id="debate-irl-paid" class="irl-alert" style="display:none;"></div>
+        <div class="debate-actions">
+          <button id="btn-irl-trigger" class="shield-btn-inline debate-irl-btn" style="display:none;">Déclencher l’indice IRL privé · 1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></button>
+          <button id="btn-irl-buy" class="shield-btn-inline debate-irl-btn" style="display:none;">Consulter l’indice IRL · 1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></button>
+          <button id="btn-irl-open" class="ghost" style="display:none;">Réouvrir mon indice IRL</button>
+          <button id="btn-buzz" class="buzz-btn" style="display:none;">
+            <div id="buzz-fill" class="buzz-fill"></div>
+            <span id="buzz-label">Maintenir pour buzzer</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VERDICT -->
+    <section id="screen-verdict" class="screen">
+      <div class="card" id="verdict-card">
+        <div id="verdict-role" class="role-tag">SENTENCE</div>
+        <p id="verdict-desc" class="list-line"></p>
+        <div id="verdict-clues" style="display:none;flex-direction:column;gap:6px;">
+          <div id="verdict-public-clue" class="clue-box compact" style="display:none;"></div>
+          <button id="btn-verdict-irl-open" class="small ghost" style="display:none;border:1px solid var(--border);width:100%;">Revoir mon indice IRL</button>
+        </div>
+        <div id="verdict-grid" class="player-grid"></div>
+        <button id="btn-killer-skip" class="killer-skip-tile" style="display:none;">Ne pas tenter</button>
+        <div id="verdict-sticky" class="sticky-action">
+          <button id="btn-verdict-lock" class="primary">Verrouiller</button>
+        </div>
+        <p id="verdict-wait" class="muted" style="text-align:center;display:none;">Verrouillé. Attends la résolution…</p>
+      </div>
+    </section>
+
+    <!-- RECAP -->
+    <section id="screen-recap" class="screen">
+      <div class="card" style="gap:12px;">
+        <div id="recap-stamp" class="stamp">RAPPORT</div>
+        <p id="recap-tagline" class="recap-tagline"></p>
+        <div id="recap-body" class="recap-section"></div>
+        <div id="recap-remaining" class="recap-footer-pill"></div>
+        <button id="btn-recap-continue" class="primary" style="display:none;">Manche suivante</button>
+        <p id="recap-wait" class="muted" style="text-align:center;display:none;">En attente de l'hôte…</p>
+      </div>
+    </section>
+
+    <!-- DUEL -->
+    <section id="screen-duel" class="screen">
+      <div class="card">
+        <div id="duel-stamp" class="stamp">FACE-À-FACE</div>
+        <div id="duel-split" class="duel-split"></div>
+        <p id="duel-desc" class="list-line"></p>
+        <div id="duel-opts" class="quiz-opts"></div>
+        <div id="duel-sticky" class="sticky-action">
+          <button id="btn-duel-lock" class="primary">Verrouiller</button>
+        </div>
+        <p id="duel-wait" class="muted" style="text-align:center;display:none;">Réponse enregistrée…</p>
+      </div>
+    </section>
+
+    <!-- DUEL RECAP -->
+    <section id="screen-duel-recap" class="screen">
+      <div class="card" style="gap:12px;">
+        <div id="duel-recap-stamp" class="stamp">AUCUN VAINQUEUR</div>
+        <p id="duel-recap-q" class="list-line"></p>
+        <div id="duel-recap-rows" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <button id="btn-duel-continue" class="primary" style="display:none;">Question suivante</button>
+        <p id="duel-recap-wait" class="muted" style="text-align:center;display:none;">En attente de l'hôte…</p>
+      </div>
+    </section>
+
+    <!-- FINISHED -->
+    <section id="screen-finished" class="screen">
+      <div class="card" style="gap:12px;">
+        <div id="finished-stamp" class="stamp" style="display:none;">CLÔTURE</div>
+        <div id="finished-winner-hero" class="winner-hero">
+          <span id="finished-winner-kicker" class="winner-kicker">Vainqueur</span>
+          <div id="finished-winner-name" class="winner-name">--</div>
+          <div id="finished-winner-shields" class="winner-shields"></div>
+        </div>
+        <div id="finished-duel" class="clue-box" style="display:none;"></div>
+        <div class="label">Classement final</div>
+        <div id="finished-ranking" class="rank-list"></div>
+        <div class="divider"></div>
+        <div class="label">Titres de la soirée</div>
+        <div id="finished-titles" style="display:flex;flex-direction:column;gap:4px;"></div>
+        <button id="btn-play-again" class="primary" style="display:none;">Relancer la partie</button>
+        <p id="finished-wait" class="muted" style="text-align:center;display:none;">En attente de l'hôte…</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- OVERLAYS -->
+  <div id="phase-splash" class="phase-splash">
+    <div class="phase-splash-card">
+      <div class="splash-top">
+        <span id="phase-splash-tag">Briefing</span>
+        <span id="phase-splash-timer" class="splash-timer"></span>
+      </div>
+      <div id="phase-splash-title" class="phase-splash-title"></div>
+      <div id="phase-splash-sub" class="phase-splash-sub"></div>
+      <button id="btn-splash-ok" class="primary" style="margin-top:4px;">D'accord</button>
+    </div>
+  </div>
+  <div id="phase-fx" class="phase-fx">
+    <div class="phase-fx-bg"></div>
+    <div class="phase-fx-ring"></div>
+    <div class="phase-fx-slash"></div>
+    <div id="phase-fx-label" class="phase-fx-label"></div>
+  </div>
+  <div id="curtain-overlay" class="curtain-overlay"><div class="curtain-bar"></div></div>
+
+  <div id="doubleko-overlay" class="doubleko-overlay">
+    <svg viewBox="0 0 200 200">
+      <line class="ko-line" x1="25" y1="25" x2="175" y2="175"></line>
+      <line class="ko-line second" x1="175" y1="25" x2="25" y2="175"></line>
+    </svg>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- BOTTOM SHEET CONFIRMATION ANNULATION -->
+  <div id="cancel-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span class="label" style="color:var(--text);font-weight:800;">Arrêter la partie en cours</span>
+      </div>
+      <p class="list-line">Voulez-vous vraiment arrêter la partie ? Tous les joueurs retourneront en salle d’attente.</p>
+      <div class="two-col">
+        <button id="btn-cancel-dismiss">Reprendre</button>
+        <button id="btn-cancel-confirm" class="btn-danger">Arrêter la partie</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET INDICE IRL -->
+  <div id="irl-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="label">Indice IRL privé</div>
+      <div id="irl-sheet-q" class="list-line"></div>
+      <div id="irl-sheet-a" class="clue-answer"></div>
+      <button id="btn-irl-close">Fermer</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET RÈGLES -->
+  <div id="rules-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span class="label" style="color:var(--text);font-weight:800;">Règles du jeu</span>
+        <button id="btn-rules-close" class="small">Fermer</button>
+      </div>
+
+      <p class="rules-intro">
+        <strong>1:45 DE SURSIS</strong> est un jeu de déduction et de bluff pour <em>6 à 20 joueurs</em>, chacun sur son téléphone. À chaque manche, un Tueur caché désigne une Cible et vous avez <em>1 min 45</em> pour comprendre qui ment. L’objectif est de survivre jusqu’au bout avec le plus de boucliers.
+      </p>
+
+      <div class="rules-group-title">Le bouclier</div>
+      <div class="rules-role-card accent">
+        <span class="rules-role-name" style="display:inline-flex;align-items:center;gap:6px;"><svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> Bouclier · ressource secrète</span>
+        <span>C’est la seule ressource du jeu : il sert à la fois de <em>protection</em> et de <em>point de victoire</em>. Tout le monde commence avec <em>1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em> (maximum <em>3 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em>) et personne ne voit le total des autres.</span>
+        <span style="margin-top:4px;"><strong>Sert à :</strong> annuler la manche si tu es la Cible pendant la Défense, ou payer un indice privé pendant l’Interrogatoire.</span>
+        <span><strong>Se gagne :</strong> en démasquant le Tueur quand tu es la Cible, ou en réussissant ton pari secret en tant que Civil.</span>
+      </div>
+
+      <div class="rules-group-title">Les rôles</div>
+      <div class="rules-roles-grid">
+        <div class="rules-role-card accent">
+          <span class="rules-role-name">Tueur · 1 par manche</span>
+          <span>Choisit une Cible en secret. Ne gagne pas de <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> en survivant. Dès 6 joueurs en vie, il peut tenter de chasser un Détective à la sentence.</span>
+        </div>
+        <div class="rules-role-card">
+          <span class="rules-role-name">Complice · 0 à 5</span>
+          <span>Connaît le Tueur (et les autres Complices) et le protège. Éliminé si le Tueur tombe. Son pari secret est une couverture sans gain de <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>. Désactivé sous 6 joueurs en vie.</span>
+        </div>
+        <div class="rules-role-card">
+          <span class="rules-role-name">Détective · 0 à 5</span>
+          <span>Analyse un joueur au ciblage pour connaître son rôle exact. Éliminé si le Tueur le démasque pendant sa chasse. Désactivé sous 6 joueurs en vie.</span>
+        </div>
+        <div class="rules-role-card">
+          <span class="rules-role-name">Civil</span>
+          <span>Déduit qui est le Tueur grâce aux indices et au débat. Parie en secret à la sentence pour gagner <em>+1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em>.</span>
+        </div>
+      </div>
+
+      <div class="rules-group-title">Comment se déroule une manche</div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">01</span>
+          <span class="rules-step-title">Calibrage · début de partie</span>
+        </div>
+        <p>Avant la manche 1, chacun répond à 8 questions personnelles. Ces réponses servent ensuite d’indices sur le Tueur et départagent une égalité finale.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">02</span>
+          <span class="rules-step-title">Dossier</span>
+        </div>
+        <p>Chacun consulte son rôle en secret sur son téléphone. L’hôte lance la manche quand tout le monde est prêt.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">03</span>
+          <span class="rules-step-title">Ciblage · 20 s</span>
+        </div>
+        <p>Le Tueur choisit sa Cible, les Détectives analysent un joueur, et les autres font un choix anonyme pour que personne ne voie qui agit.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">04</span>
+          <span class="rules-step-title">Défense · 15 s</span>
+        </div>
+        <p>Chacun choisit de se protéger avec <em>1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em> ou de passer. Tout <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> activé est dépensé même à vide. Si la Cible s’est protégée, la manche est annulée et les rôles sont redistribués.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">05</span>
+          <span class="rules-step-title">Interrogatoire · 1:30</span>
+        </div>
+        <p>La Cible découvre qu’elle est visée et un indice public du Tueur s’affiche. Seule la Cible peut payer <em>1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em> pour révéler un indice privé ; une fois déclenché, les autres peuvent aussi le voir en silence contre <em>1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em>. La Cible peut maintenir le buzzer pour passer à la sentence.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">06</span>
+          <span class="rules-step-title">Sentence · 20 s</span>
+        </div>
+        <p>La Cible accuse un suspect. Bonne accusation : le Tueur et ses Complices sont éliminés et la Cible gagne <em>+1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em>. Mauvaise accusation : la Cible est éliminée et le Tueur survit sans gain de <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>. Les Civils parient en secret pour <em>+1 <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg></em>. Une chasse au Détective ratée élimine le Tueur.</p>
+      </div>
+
+      <div class="rules-group-title">Comment gagner</div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">07</span>
+          <span class="rules-step-title">Manche spéciale à 5</span>
+        </div>
+        <p>Optionnelle. Lorsqu’il reste 5 survivants, les rôles spéciaux sont suspendus : le Tueur choisit 2 cibles, débat de <em>45 s</em> sans <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> ni indices, puis les 5 joueurs votent pour éliminer l’une d’elles.</p>
+      </div>
+      <div class="rules-step">
+        <div class="rules-step-head">
+          <span class="rules-step-num">08</span>
+          <span class="rules-step-title">Clôture</span>
+        </div>
+        <p>La partie se termine lorsqu’il reste <em>2 survivants</em>. Celui qui a le plus de <svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg> remporte la partie. En cas d’égalité, un face-à-face sur une question de l’adversaire départage les joueurs, au plus rapide si les deux ont juste.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const params = new URLSearchParams(window.location.search);
+    const urlTag = params.get('p');
+    const urlRoom = params.get('room');
+    const SESSION_KEY = urlTag ? `sursis_session_${urlTag}` : 'sursis_session_id';
+    const ROOM_KEY = urlTag ? `sursis_room_${urlTag}` : 'sursis_room_code';
+    const PSEUDO_KEY = urlTag ? `sursis_pseudo_${urlTag}` : 'sursis_pseudo';
+    const MUTE_KEY = urlTag ? `sursis_mute_${urlTag}` : 'sursis_mute';
+
+    function getSessionId() {
+      let id = localStorage.getItem(SESSION_KEY);
+      if (!id) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : `${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+        localStorage.setItem(SESSION_KEY, id);
+      }
+      return id;
+    }
+
+    const sessionId = getSessionId();
+    const RING_CIRC = 2 * Math.PI * 30;
+    const INTRO_CIRC = 2 * Math.PI * 96;
+
+    let currentState = null;
+    let clockOffset = 0;
+    let timerInterval = null;
+    let pulseTimeout = null;
+    let introRaf = null;
+    let introTimers = [];
+    let rewindRaf = null;
+    let activeTimerKey = '';
+    let prevPhase = '';
+    let audioCtx = null;
+    let wakeLock = null;
+    let muted = localStorage.getItem(MUTE_KEY) === '1';
+
+    let uiKey = '';
+    let lastLobbyIds = new Set();
+    let builtQuizKey = '';
+    let builtOpeningKey = '';
+    let builtVerdictKey = '';
+    let builtDuelKey = '';
+    let openingTiles = new Map();
+    let verdictTiles = new Map();
+    let huntTiles = new Map();
+    let duelButtons = new Map();
+    let quizOptionGroups = new Map();
+
+    let selectedOpening = [];
+    let selectedVerdict = null;
+    let huntAttempt = false;
+    let selectedHunt = null;
+    let quizDraft = {};
+    let selectedDuelOpt = null;
+    let currentIrlClue = null;
+    let autoOpenedIrlKey = '';
+    let dossierRevealed = false;
+    let lastKoRound = null;
+    let lastScanShownForKey = '';
+
+    let buzzHoldTimer = null;
+    let buzzHoldRaf = null;
+    let buzzStartAt = 0;
+    const BUZZ_HOLD_MS = 600;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._hide);
+      t._hide = setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    function flashTapBrackets(el) {
+      if (!el) return;
+      el.classList.remove('tap-brackets');
+      void el.offsetWidth;
+      el.classList.add('tap-brackets');
+      clearTimeout(el._bt);
+      el._bt = setTimeout(() => el.classList.remove('tap-brackets'), 150);
+    }
+
+    function flashLockWave(el) {
+      if (!el) return;
+      el.classList.remove('lock-wave');
+      void el.offsetWidth;
+      el.classList.add('lock-wave');
+    }
+
+    function playCurtain() {
+      const c = document.getElementById('curtain-overlay');
+      c.classList.remove('active');
+      void c.offsetWidth;
+      c.classList.add('active');
+      setTimeout(() => c.classList.remove('active'), 330);
+    }
+
+    const dismissedSplashes = new Set();
+    let splashTimerInterval = null;
+
+    function closePhaseSplash() {
+      const ov = document.getElementById('phase-splash');
+      ov.classList.remove('active');
+      if (splashTimerInterval) { clearInterval(splashTimerInterval); splashTimerInterval = null; }
+    }
+
+    function playPhaseSplash(key, title, sub, tag = '') {
+      if (dismissedSplashes.has(key)) return;
+      const ov = document.getElementById('phase-splash');
+      ov.dataset.splashKey = key;
+      const tagEl = document.getElementById('phase-splash-tag');
+      const timerEl = document.getElementById('phase-splash-timer');
+      tagEl.textContent = tag || '';
+      document.getElementById('phase-splash-title').textContent = title;
+      document.getElementById('phase-splash-sub').textContent = sub || '';
+
+      const refreshTimer = () => {
+        if (currentState?.endsAt) {
+          const rem = Math.max(0, Math.ceil((currentState.endsAt - (Date.now() + clockOffset)) / 1000));
+          timerEl.textContent = fmtSec(rem);
+        } else {
+          timerEl.textContent = '';
+        }
+        tagEl.parentElement.classList.toggle('is-empty', !tagEl.textContent && !timerEl.textContent);
+      };
+      refreshTimer();
+      if (splashTimerInterval) clearInterval(splashTimerInterval);
+      splashTimerInterval = setInterval(refreshTimer, 200);
+
+      ov.classList.remove('active');
+      void ov.offsetWidth;
+      ov.classList.add('active');
+    }
+
+    function playDoubleKo() {
+      const ov = document.getElementById('doubleko-overlay');
+      ov.classList.remove('active');
+      void ov.offsetWidth;
+      ov.classList.add('active');
+      setTimeout(() => ov.classList.remove('active'), 1520);
+    }
+
+    const ICON_SHIELD = '<svg class="svg-ico accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>';
+    const ICON_SOUND_ON = '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+    const ICON_SOUND_OFF = '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M11 5L6 9H3v6h3l5 4V5z"/><line x1="16" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="16" y2="15"/></svg>';
+
+    function playPhaseFx(label, style = 'fx-slash') {
+      const ov = document.getElementById('phase-fx');
+      document.getElementById('phase-fx-label').textContent = label;
+      ov.classList.remove('active', 'fx-slash', 'fx-diag', 'fx-ring');
+      void ov.offsetWidth;
+      ov.classList.add('active', style);
+      clearTimeout(ov._t);
+      ov._t = setTimeout(() => ov.classList.remove('active', 'fx-slash', 'fx-diag', 'fx-ring'), 850);
+    }
+
+    function updateMuteBtn() {
+      const btn = document.getElementById('btn-mute');
+      btn.innerHTML = muted ? ICON_SOUND_OFF : ICON_SOUND_ON;
+      btn.classList.toggle('on', !muted);
+    }
+    updateMuteBtn();
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    let noiseBuffer = null;
+
+    function getNoiseBuffer() {
+      if (!audioCtx) return null;
+      if (noiseBuffer) return noiseBuffer;
+      const sampleRate = audioCtx.sampleRate;
+      const length = sampleRate * 1.2;
+      const buffer = audioCtx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      noiseBuffer = buffer;
+      return buffer;
+    }
+
+    function softOsc(freq, dur, { type = 'sine', endFreq = null, gain = 0.08, delay = 0, attack = 0.006, filterFreq = null } = {}) {
+      if (muted || !audioCtx) return;
+      const t0 = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const env = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(gain, t0 + attack);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      if (filterFreq) {
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(filterFreq, t0);
+        osc.connect(filter);
+        filter.connect(env);
+      } else {
+        osc.connect(env);
+      }
+      env.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    }
+
+    function noiseBurst(dur, { freq = 1400, endFreq = null, q = 1.2, type = 'bandpass', gain = 0.06, delay = 0, attack = 0.004 } = {}) {
+      if (muted || !audioCtx) return;
+      const buf = getNoiseBuffer();
+      if (!buf) return;
+      const t0 = audioCtx.currentTime + delay;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.setValueAtTime(freq, t0);
+      if (endFreq) filter.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+      filter.Q.setValueAtTime(q, t0);
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(gain, t0 + attack);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      src.connect(filter);
+      filter.connect(env);
+      env.connect(audioCtx.destination);
+      src.start(t0);
+      src.stop(t0 + dur + 0.03);
+    }
+
+    function vibe(pattern) {
+      // Les vibrations restent actives même si le son est coupé (mode soirée discrète)
+      if (!navigator.vibrate) return;
+      try { navigator.vibrate(pattern); } catch (_) {}
+    }
+
+    function syncHudHeightVar() {
+      const hud = document.getElementById('hud');
+      if (!hud || hud.style.display === 'none') {
+        document.documentElement.style.setProperty('--hud-h', '0px');
+        return;
+      }
+      const h = Math.ceil(hud.getBoundingClientRect().height);
+      if (h > 0) document.documentElement.style.setProperty('--hud-h', `${h}px`);
+    }
+    window.addEventListener('resize', syncHudHeightVar);
+
+    function playSfx(name) {
+      if (name === 'tap') vibe(10);
+      else if (name === 'quizPop') vibe(8);
+      else if (name === 'clack') vibe(22);
+      else if (name === 'pulse') vibe(14);
+      else if (name === 'sweep') vibe(60);
+      else if (name === 'shieldSaved') vibe([18, 30, 35]);
+      else if (name === 'kick' || name === 'impact') vibe([25, 35, 18]);
+
+      if (muted || !audioCtx) return;
+
+      if (name === 'tap') {
+        // Detent tactile doux et moderne (plus aucun bip 8-bit)
+        softOsc(340 + Math.random() * 45, 0.045, { type: 'triangle', endFreq: 190, gain: 0.055, filterFreq: 1200 });
+        noiseBurst(0.02, { freq: 2400, q: 1.8, gain: 0.02 });
+      } else if (name === 'quizPop') {
+        // Pop caoutchouc / bulle rigolo avec variation de hauteur
+        const base = 290 + Math.random() * 90;
+        softOsc(base, 0.095, { type: 'sine', endFreq: base * 1.9, gain: 0.085, attack: 0.004 });
+        softOsc(base * 2, 0.055, { type: 'triangle', endFreq: base * 2.5, gain: 0.025, delay: 0.015 });
+      } else if (name === 'quizSubmit') {
+        // Mini arpège pop-marimba joyeux quand on valide le questionnaire
+        softOsc(392, 0.14, { type: 'sine', endFreq: 410, gain: 0.07, delay: 0 });
+        softOsc(493.88, 0.15, { type: 'sine', endFreq: 510, gain: 0.07, delay: 0.065 });
+        softOsc(587.33, 0.24, { type: 'triangle', gain: 0.075, delay: 0.13, filterFreq: 2200 });
+        softOsc(783.99, 0.28, { type: 'sine', gain: 0.045, delay: 0.19 });
+      } else if (name === 'clack') {
+        // Switch mécanique feutré — strictement identique pour Protéger et Passer
+        noiseBurst(0.032, { freq: 1650, endFreq: 750, q: 1.5, gain: 0.055 });
+        softOsc(185, 0.07, { type: 'triangle', endFreq: 95, gain: 0.07, filterFreq: 700 });
+      } else if (name === 'sweep') {
+        // Air whoosh cinéma + sub léger
+        noiseBurst(0.36, { freq: 260, endFreq: 1150, q: 0.8, type: 'bandpass', gain: 0.065, attack: 0.04 });
+        softOsc(135, 0.26, { type: 'sine', endFreq: 52, gain: 0.075 });
+        if (navigator.vibrate) navigator.vibrate(90);
+      } else if (name === 'shieldSaved') {
+        // Rewind aspiré + coup sourd protecteur
+        noiseBurst(0.34, { freq: 1900, endFreq: 220, q: 1.1, type: 'bandpass', gain: 0.075, attack: 0.06 });
+        softOsc(220, 0.22, { type: 'triangle', endFreq: 72, gain: 0.11, delay: 0.12, filterFreq: 900 });
+        softOsc(520, 0.26, { type: 'sine', endFreq: 390, gain: 0.05, delay: 0.18 });
+      } else if (name === 'kick') {
+        // Impact cinéma sourd et propre
+        softOsc(135, 0.22, { type: 'sine', endFreq: 38, gain: 0.17 });
+        noiseBurst(0.06, { freq: 520, q: 1.0, type: 'lowpass', gain: 0.05 });
+      } else if (name === 'pulse') {
+        // Vrai battement de cœur (lub-dub)
+        softOsc(72, 0.11, { type: 'sine', endFreq: 42, gain: 0.14, filterFreq: 220 });
+        softOsc(62, 0.1, { type: 'sine', endFreq: 38, gain: 0.095, delay: 0.135, filterFreq: 190 });
+      } else if (name === 'tick') {
+        // Sonar cinéma discret (zéro carré 80s)
+        softOsc(740, 0.085, { type: 'sine', endFreq: 680, gain: 0.055, attack: 0.004 });
+        noiseBurst(0.015, { freq: 1800, q: 2.2, gain: 0.018 });
+      } else if (name === 'drop') {
+        // Descente feutrée cinéma
+        noiseBurst(0.85, { freq: 1400, endFreq: 180, q: 0.9, type: 'lowpass', gain: 0.05, attack: 0.05 });
+        softOsc(260, 0.8, { type: 'sine', endFreq: 55, gain: 0.065 });
+      } else if (name === 'impact') {
+        // Sub boom 0:00 + queue aérienne
+        softOsc(105, 0.42, { type: 'sine', endFreq: 34, gain: 0.18 });
+        noiseBurst(0.28, { freq: 950, endFreq: 240, q: 0.7, type: 'lowpass', gain: 0.07 });
+      } else if (name === 'victory') {
+        // Accord cinéma chaleureux de fin de partie
+        const notes = [261.63, 329.63, 392.0, 493.88];
+        notes.forEach((n, i) => {
+          softOsc(n, 0.95, { type: 'triangle', gain: 0.048, delay: i * 0.06, attack: 0.06, filterFreq: 1500 });
+        });
+        softOsc(523.25, 1.1, { type: 'sine', gain: 0.04, delay: 0.24, attack: 0.08 });
+      }
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (_) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentState) requestWakeLock();
+    });
+
+    const screens = {
+      LOGIN: 'screen-login',
+      LOBBY: 'screen-lobby',
+      QUESTIONNAIRE: 'screen-quiz',
+      MISSION_BRIEF: 'screen-mission',
+      ROLE_REVEAL: 'screen-role-reveal',
+      INTRO: 'screen-intro',
+      OPENING: 'screen-opening',
+      SHIELD_WINDOW: 'screen-shield',
+      REWIND: 'screen-rewind',
+      DEBATE: 'screen-debate',
+      VERDICT: 'screen-verdict',
+      RECAP: 'screen-recap',
+      DUEL: 'screen-duel',
+      DUEL_RECAP: 'screen-duel-recap',
+      FINISHED: 'screen-finished'
+    };
+
+    function showScreen(key) {
+      document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+      const el = document.getElementById(screens[key] || 'screen-login');
+      if (el) el.classList.add('active');
+    }
+
+    function clearIntroTimers() {
+      if (introRaf) { cancelAnimationFrame(introRaf); introRaf = null; }
+      introTimers.forEach((t) => clearTimeout(t));
+      introTimers = [];
+      document.body.classList.remove('glitch');
+    }
+
+    function stopLoops() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (pulseTimeout) { clearTimeout(pulseTimeout); pulseTimeout = null; }
+      if (rewindRaf) { cancelAnimationFrame(rewindRaf); rewindRaf = null; }
+      clearIntroTimers();
+      activeTimerKey = '';
+      document.body.classList.remove('pulse-danger', 'glitch');
+    }
+
+    function fmtSec(sec) {
+      const sTot = Math.max(0, sec);
+      const m = Math.floor(sTot / 60);
+      const s = sTot % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function startTimerLoop(state) {
+      const key = `${state.phase}:${state.endsAt || 0}`;
+      // Ne jamais réinitialiser la boucle/pulse sur un simple update d'indice ou de reconnexion
+      if (key === activeTimerKey) return;
+      activeTimerKey = key;
+
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (pulseTimeout) { clearTimeout(pulseTimeout); pulseTimeout = null; }
+      document.body.classList.remove('pulse-danger');
+
+      const hudTimer = document.getElementById('hud-timer');
+      const ringFg = document.getElementById('hud-ring-fg');
+
+      if (!state.endsAt) {
+        hudTimer.textContent = '--:--';
+        ringFg.style.strokeDashoffset = String(RING_CIRC);
+        return;
+      }
+
+      const totalMs = state.phaseDuration || Math.max(1000, state.endsAt - (Date.now() + clockOffset));
+
+      const update = () => {
+        const remMs = Math.max(0, state.endsAt - (Date.now() + clockOffset));
+        const remSec = Math.ceil(remMs / 1000);
+        hudTimer.textContent = fmtSec(remSec);
+        const ratio = Math.min(1, Math.max(0, remMs / totalMs));
+        ringFg.style.strokeDashoffset = String(RING_CIRC * (1 - ratio));
+      };
+      update();
+      timerInterval = setInterval(update, 100);
+
+      if (state.phase === 'DEBATE') {
+        const tick = () => {
+          if (!currentState || currentState.phase !== 'DEBATE') return;
+          const remMs = Math.max(0, currentState.endsAt - (Date.now() + clockOffset));
+          if (remMs <= 15000 && remMs > 0) {
+            document.body.classList.toggle('pulse-danger');
+            playSfx('pulse');
+            const progress = 1 - remMs / 15000;
+            const delay = Math.max(220, Math.round(900 - progress * 680));
+            pulseTimeout = setTimeout(tick, delay);
+          } else if (remMs > 15000) {
+            document.body.classList.remove('pulse-danger');
+            pulseTimeout = setTimeout(tick, 250);
+          }
+        };
+        tick();
+      }
+    }
+
+    function pseudoOf(id) {
+      if (!currentState) return '?';
+      return currentState.players.find((p) => p.id === id)?.pseudo || '?';
+    }
+
+    function renderClueContent(box, titleText, clue) {
+      box.innerHTML = '';
+      const l = document.createElement('span');
+      l.className = 'label';
+      l.textContent = titleText;
+      const q = document.createElement('span');
+      q.textContent = clue.q;
+      const a = document.createElement('span');
+      a.className = 'clue-answer';
+      a.textContent = clue.answer;
+      box.appendChild(l);
+      box.appendChild(q);
+      box.appendChild(a);
+    }
+
+    function openIrlSheet(clue) {
+      if (!clue) return;
+      currentIrlClue = clue;
+      document.getElementById('irl-sheet-q').textContent = clue.q;
+      document.getElementById('irl-sheet-a').textContent = clue.answer;
+      document.getElementById('irl-sheet').classList.add('open');
+    }
+
+    function createTileElement(p, onPick) {
+      const btn = document.createElement('button');
+      btn.className = 'player-tile';
+      const top = document.createElement('div');
+      top.className = 'tile-top';
+      const avatar = document.createElement('span');
+      avatar.className = 'tile-avatar';
+      avatar.textContent = (p.pseudo || '?').trim().charAt(0).toUpperCase();
+      top.appendChild(avatar);
+      const name = document.createElement('span');
+      name.className = 'tile-name';
+      name.textContent = p.pseudo;
+      top.appendChild(name);
+      btn.appendChild(top);
+
+      const meta = document.createElement('div');
+      meta.className = 'tile-meta';
+      btn.appendChild(meta);
+      btn._meta = meta;
+      btn._name = name;
+      btn._avatar = avatar;
+
+      if (onPick) {
+        btn.addEventListener('click', () => {
+          if (btn.disabled) return;
+          unlockAudio();
+          playSfx('tap');
+          flashTapBrackets(btn);
+          onPick(p.id);
+        });
+      }
+      return btn;
+    }
+
+    function updateTileElement(btn, p, selected, disabled) {
+      btn._name.textContent = p.pseudo;
+      btn.classList.toggle('dead', !p.alive);
+      btn.classList.toggle('offline', !p.connected);
+      btn.classList.toggle('selected', selected);
+      btn.disabled = disabled;
+      // Boucliers secrets : jamais affichés dans les grilles
+      btn._meta.textContent = p.alive ? '' : 'MORT';
+      btn._meta.style.display = p.alive ? 'none' : 'flex';
+    }
+
+    function renderSpectatorPanel(state) {
+      const panel = document.getElementById('spec-panel');
+      const body = document.getElementById('spec-body');
+      if (!state.spectatorIntel) {
+        panel.classList.remove('open');
+        return;
+      }
+
+      panel.classList.add('open');
+      const si = state.spectatorIntel;
+      body.innerHTML = '';
+
+      if (si.roles && si.roles.length > 0) {
+        const title = document.createElement('div');
+        title.className = 'spec-section-title';
+        title.textContent = 'Rôles en jeu';
+        body.appendChild(title);
+
+        const grid = document.createElement('div');
+        grid.className = 'spec-roles';
+        const roleLabels = {
+          KILLER: 'TUEUR',
+          COMPLICE: 'COMPLICE',
+          DETECTIVE: 'DÉT.',
+          CIVIL: 'CIVIL'
+        };
+        for (const r of si.roles) {
+          const chip = document.createElement('div');
+          chip.className = `spec-chip role-${r.role}`;
+          const n = document.createElement('span');
+          n.textContent = r.pseudo;
+          n.style.overflow = 'hidden';
+          n.style.textOverflow = 'ellipsis';
+          n.style.whiteSpace = 'nowrap';
+          const b = document.createElement('span');
+          b.className = 'badge';
+          b.textContent = roleLabels[r.role] || r.role;
+          chip.appendChild(n);
+          chip.appendChild(b);
+          grid.appendChild(chip);
+        }
+        body.appendChild(grid);
+      }
+
+      if (si.isSpecial5 && si.targetIds?.length) {
+        const r = document.createElement('div');
+        r.className = 'spec-row accent';
+        r.textContent = `Cibles : ${si.targetIds.map(pseudoOf).join(' vs ')}`;
+        body.appendChild(r);
+      } else if (si.targetId) {
+        const r = document.createElement('div');
+        r.className = 'spec-row accent';
+        r.textContent = `Cible : ${pseudoOf(si.targetId)}`;
+        body.appendChild(r);
+      }
+
+      if (state.phase === 'OPENING' && si.openingActions?.length) {
+        const title = document.createElement('div');
+        title.className = 'spec-section-title';
+        title.textContent = 'Ciblage en cours';
+        body.appendChild(title);
+        const list = document.createElement('div');
+        list.className = 'spec-list';
+        for (const a of si.openingActions) {
+          const row = document.createElement('div');
+          row.className = `spec-row${a.role === 'KILLER' || a.role === 'DETECTIVE' ? ' accent' : ''}`;
+          row.textContent = a.scan
+            ? `Scan · ${a.from} analyse ${a.scan}`
+            : `${a.from} → ${a.to}`;
+          list.appendChild(row);
+        }
+        body.appendChild(list);
+      }
+
+      if (state.phase === 'SHIELD_WINDOW' && si.shieldActions?.length) {
+        const title = document.createElement('div');
+        title.className = 'spec-section-title';
+        title.textContent = 'Défense choisie';
+        body.appendChild(title);
+        const list = document.createElement('div');
+        list.className = 'spec-list';
+        for (const s of si.shieldActions) {
+          const row = document.createElement('div');
+          row.className = `spec-row${s.choice === 'PROTECT' ? ' accent' : ''}`;
+          row.textContent = `${s.pseudo} · ${s.choice === 'PROTECT' ? 'Protège' : 'Passe'}`;
+          list.appendChild(row);
+        }
+        body.appendChild(list);
+      }
+
+      if (si.publicClue) {
+        const c = document.createElement('div');
+        c.className = 'clue-box compact';
+        renderClueContent(c, 'Indice public', si.publicClue);
+        body.appendChild(c);
+      }
+      if (si.irlClue) {
+        const c = document.createElement('div');
+        c.className = 'clue-box compact';
+        c.style.borderColor = 'var(--accent)';
+        renderClueContent(c, 'Indice IRL', si.irlClue);
+        body.appendChild(c);
+      }
+
+      if (si.verdictAccusation) {
+        const row = document.createElement('div');
+        row.className = 'spec-row accent';
+        row.textContent = `Accusation : ${si.verdictAccusation.from} → ${si.verdictAccusation.to}`;
+        body.appendChild(row);
+      }
+
+      if (si.killerHunt) {
+        const row = document.createElement('div');
+        row.className = 'spec-row accent';
+        row.textContent = `Chasse : ${si.killerHunt.killerPseudo} vise ${si.killerHunt.targetPseudo}`;
+        body.appendChild(row);
+      }
+
+      if (si.specialVotes?.length) {
+        const title = document.createElement('div');
+        title.className = 'spec-section-title';
+        title.textContent = 'Votes éliminatoires';
+        body.appendChild(title);
+        const list = document.createElement('div');
+        list.className = 'spec-list';
+        for (const v of si.specialVotes) {
+          const row = document.createElement('div');
+          row.className = 'spec-row';
+          row.textContent = `${v.from} → ${v.to}`;
+          list.appendChild(row);
+        }
+        body.appendChild(list);
+      }
+
+      if (si.bets?.length && !si.isSpecial5) {
+        const title = document.createElement('div');
+        title.className = 'spec-section-title';
+        title.textContent = 'Paris secrets';
+        body.appendChild(title);
+        const list = document.createElement('div');
+        list.className = 'spec-list';
+        for (const b of si.bets) {
+          const row = document.createElement('div');
+          row.className = 'spec-row';
+          row.textContent = `${b.from} → ${b.to}`;
+          list.appendChild(row);
+        }
+        body.appendChild(list);
+      }
+    }
+
+    function render(state) {
+      const wasPhase = prevPhase;
+      prevPhase = state.phase;
+      currentState = state;
+      clockOffset = state.serverTime - Date.now();
+      localStorage.setItem(ROOM_KEY, state.code);
+
+      const newKey = `${state.phase}:${state.roundNumber || 0}:${state.duel?.roundNum || 0}:${state.duelRecap?.roundNum || 0}`;
+      const phaseChanged = newKey !== uiKey;
+
+      if (phaseChanged) {
+        uiKey = newKey;
+        selectedOpening = [];
+        selectedVerdict = null;
+        huntAttempt = false;
+        selectedHunt = null;
+        selectedDuelOpt = null;
+        if (state.phase === 'ROLE_REVEAL') dossierRevealed = false;
+        if (state.phase === 'QUESTIONNAIRE') { quizDraft = {}; builtQuizKey = ''; }
+        if (state.phase === 'OPENING') { builtOpeningKey = ''; lastScanShownForKey = ''; }
+        if (state.phase === 'VERDICT') builtVerdictKey = '';
+        if (state.phase === 'DUEL') builtDuelKey = '';
+        if (!['DEBATE', 'VERDICT'].includes(state.phase)) {
+          document.getElementById('irl-sheet').classList.remove('open');
+          currentIrlClue = null;
+        }
+        if (state.phase !== 'DEBATE') cancelBuzzHold();
+        clearIntroTimers();
+        if (rewindRaf) { cancelAnimationFrame(rewindRaf); rewindRaf = null; }
+      }
+
+      // Animations cinématiques dynamiques entre chaque temps
+      if (wasPhase === 'SHIELD_WINDOW' && state.phase === 'DEBATE') {
+        playCurtain();
+      } else if (phaseChanged && wasPhase && wasPhase !== state.phase) {
+        if (wasPhase === 'OPENING' && state.phase === 'SHIELD_WINDOW') playPhaseFx('DÉFENSE', 'fx-slash');
+        else if (wasPhase === 'DEBATE' && state.phase === 'VERDICT') playPhaseFx('SENTENCE', 'fx-diag');
+        else if (wasPhase === 'VERDICT' && state.phase === 'RECAP') playPhaseFx('RAPPORT', 'fx-ring');
+        else if (wasPhase === 'RECAP' && state.phase === 'DUEL') playPhaseFx('FACE-À-FACE', 'fx-diag');
+      }
+
+      // Fenêtre "D'accord" : calibrage et ouverture de l'interrogatoire uniquement
+      if (phaseChanged) closePhaseSplash();
+      if (phaseChanged && state.phase !== wasPhase) {
+        if (state.phase === 'QUESTIONNAIRE') {
+          playPhaseSplash(newKey, 'CALIBRAGE', 'Réponds vite et honnêtement à tes 8 questions.', '');
+        } else if (state.phase === 'DEBATE') {
+          // Bannière courte non-bloquante pour laisser la Cible et l'indice immédiatement visibles
+          playPhaseFx(state.isSpecial5 ? 'DUEL SPÉCIAL' : 'INTERROGATOIRE', 'fx-slash');
+        }
+      }
+
+      // Bannière « Reprendre le rôle d'hôte » visible uniquement si l'hôte est hors ligne
+      const claimBar = document.getElementById('claim-host-bar');
+      claimBar.classList.toggle('show', Boolean(!state.me.isHost && state.hostConnected === false));
+
+      // Pas de HUD pendant les séquences plein écran (lancement & compte à rebours)
+      const showHud = !['LOBBY', 'LOGIN', 'INTRO', 'MISSION_BRIEF'].includes(state.phase);
+      document.getElementById('hud').style.display = showHud ? 'flex' : 'none';
+      if (showHud) {
+        const labels = {
+          QUESTIONNAIRE: 'CALIBRAGE',
+          MISSION_BRIEF: 'LANCEMENT',
+          ROLE_REVEAL: 'DOSSIER',
+          INTRO: 'COMPTE À REBOURS',
+          OPENING: 'CIBLAGE',
+          SHIELD_WINDOW: 'DÉFENSE',
+          REWIND: 'INTERCEPTION',
+          DEBATE: 'INTERROGATOIRE',
+          VERDICT: 'SENTENCE',
+          RECAP: 'RAPPORT',
+          DUEL: 'FACE-À-FACE',
+          DUEL_RECAP: 'RÉSULTAT',
+          FINISHED: 'CLÔTURE'
+        };
+        document.getElementById('hud-phase').textContent = labels[state.phase] || state.phase;
+        document.getElementById('hud-round').textContent = state.roundNumber ? `Manche ${state.roundNumber}` : '';
+        document.getElementById('hud-shields').innerHTML = state.me.alive
+          ? `${ICON_SHIELD} ${state.me.shields}/3`
+          : 'SPECTATEUR';
+        document.getElementById('btn-cancel-game').style.display = state.me.isHost ? 'inline-flex' : 'none';
+
+        const stepper = document.getElementById('hud-stepper');
+        const stepOrder = ['OPENING', 'SHIELD_WINDOW', 'DEBATE', 'VERDICT', 'RECAP'];
+        const stepIdx = stepOrder.indexOf(state.phase);
+        if (stepIdx !== -1) {
+          stepper.classList.add('show');
+          [...stepper.children].forEach((seg, idx) => {
+            seg.classList.toggle('done', idx < stepIdx);
+            seg.classList.toggle('active', idx === stepIdx);
+          });
+        } else {
+          stepper.classList.remove('show');
+        }
+
+        startTimerLoop(state);
+        requestAnimationFrame(syncHudHeightVar);
+      } else {
+        document.getElementById('btn-cancel-game').style.display = 'none';
+        stopLoops();
+        syncHudHeightVar();
+      }
+
+      renderSpectatorPanel(state);
+      showScreen(state.phase);
+
+      if (state.phase === 'LOBBY') renderLobby(state);
+      else if (state.phase === 'QUESTIONNAIRE') renderQuiz(state);
+      else if (state.phase === 'MISSION_BRIEF' && phaseChanged) runMissionBrief(state);
+      else if (state.phase === 'ROLE_REVEAL') renderRoleReveal(state);
+      else if (state.phase === 'INTRO' && phaseChanged) runIntroAnimation(state);
+      else if (state.phase === 'OPENING') renderOpening(state);
+      else if (state.phase === 'SHIELD_WINDOW') renderShield(state);
+      else if (state.phase === 'REWIND') renderRewind(state, phaseChanged);
+      else if (state.phase === 'DEBATE') renderDebate(state);
+      else if (state.phase === 'VERDICT') renderVerdict(state);
+      else if (state.phase === 'RECAP') renderRecap(state);
+      else if (state.phase === 'DUEL') renderDuel(state);
+      else if (state.phase === 'DUEL_RECAP') renderDuelRecap(state);
+      else if (state.phase === 'FINISHED') renderFinished(state);
+    }
+
+    function renderLobby(state) {
+      document.getElementById('lobby-code').textContent = state.code;
+      document.getElementById('player-count').textContent = `${state.players.length} / ${state.maxPlayers}`;
+
+      const isHost = state.me.isHost;
+      const list = document.getElementById('lobby-players');
+      list.innerHTML = '';
+      list.classList.toggle('cols-3', state.players.length >= 12);
+
+      const nextIds = new Set(state.players.map((p) => p.id));
+      const animateNew = lastLobbyIds.size > 0;
+
+      for (const p of state.players) {
+        const div = document.createElement('div');
+        div.className = 'player-tile';
+        if (p.id === state.me.id) div.classList.add('me');
+        if (!p.connected) div.classList.add('offline');
+        if (animateNew && !lastLobbyIds.has(p.id)) div.classList.add('tile-join-pop');
+
+        const top = document.createElement('div');
+        top.className = 'tile-top';
+        const avatar = document.createElement('span');
+        avatar.className = 'tile-avatar';
+        avatar.textContent = (p.pseudo || '?').trim().charAt(0).toUpperCase();
+        top.appendChild(avatar);
+        const name = document.createElement('span');
+        name.className = 'tile-name';
+        name.textContent = p.pseudo;
+        top.appendChild(name);
+
+        if (isHost && p.id !== state.me.id) {
+          const kick = document.createElement('button');
+          kick.className = 'kick-btn';
+          kick.textContent = '✕';
+          kick.title = `Retirer ${p.pseudo}`;
+          kick.addEventListener('click', (e) => {
+            e.stopPropagation();
+            socket.emit('kick_player', { playerId: p.id });
+          });
+          top.appendChild(kick);
+        }
+        div.appendChild(top);
+
+        const meta = document.createElement('div');
+        meta.className = 'tile-meta';
+        meta.textContent = p.isHost ? 'HÔTE' : (p.connected ? 'PRÊT' : 'HORS LIGNE');
+        div.appendChild(meta);
+        list.appendChild(div);
+      }
+      lastLobbyIds = nextIds;
+
+      const comp = state.settings.complices;
+      const det = state.settings.detectifs;
+      const maxSpecials = Math.max(0, state.players.length - 2);
+      const civils = Math.max(0, state.players.length - 1 - comp - det);
+
+      // Séparation stricte : menu admin réservé à l'hôte, résumé minimal pour les autres
+      document.getElementById('lobby-admin-card').style.display = isHost ? 'flex' : 'none';
+      document.getElementById('lobby-player-summary').style.display = isHost ? 'none' : 'flex';
+      document.getElementById('btn-start').style.display = isHost ? 'block' : 'none';
+      document.getElementById('lobby-wait-host').style.display = isHost ? 'none' : 'block';
+
+      if (isHost) {
+        document.getElementById('setting-complices').textContent = comp;
+        document.getElementById('setting-detectifs').textContent = det;
+        document.getElementById('civils-preview').textContent = `1 Tueur · ${civils} civil${civils > 1 ? 's' : ''}`;
+
+        const specBtn = document.getElementById('btn-spectator-toggle');
+        specBtn.textContent = state.settings.revealedSpectator ? 'ON' : 'OFF';
+        specBtn.classList.toggle('on', state.settings.revealedSpectator);
+        specBtn.disabled = false;
+
+        const s5Btn = document.getElementById('btn-special5-toggle');
+        s5Btn.textContent = state.settings.special5Enabled ? 'ON' : 'OFF';
+        s5Btn.classList.toggle('on', state.settings.special5Enabled);
+        s5Btn.disabled = false;
+
+        const canAddMore = state.players.length < state.minPlayers ? true : (comp + det < maxSpecials);
+        document.getElementById('btn-comp-minus').disabled = comp <= 0;
+        document.getElementById('btn-comp-plus').disabled = comp >= 5 || !canAddMore;
+        document.getElementById('btn-det-minus').disabled = det <= 0;
+        document.getElementById('btn-det-plus').disabled = det >= 5 || !canAddMore;
+
+        const startBtn = document.getElementById('btn-start');
+        startBtn.disabled = state.players.length < state.minPlayers || (state.players.length >= state.minPlayers && 1 + comp + det > state.players.length - 1);
+        startBtn.textContent = state.players.length < state.minPlayers
+          ? `Lancer (${state.players.length}/${state.minPlayers} min)`
+          : 'Lancer la partie';
+      } else {
+        document.getElementById('summary-complices').textContent = comp;
+        document.getElementById('summary-complices-lbl').textContent = comp > 1 ? 'Complices' : 'Complice';
+        document.getElementById('summary-detectifs').textContent = det;
+        document.getElementById('summary-detectifs-lbl').textContent = det > 1 ? 'Détectives' : 'Détective';
+        document.getElementById('summary-special5').textContent = state.settings.special5Enabled
+          ? 'Manche spéciale à 5 : Activée'
+          : 'Manche spéciale à 5 : Désactivée';
+      }
+    }
+
+    function updateQuizProgressUi(questions) {
+      const answered = questions.filter((q) => Boolean(quizDraft[q.id])).length;
+      document.getElementById('quiz-answered').textContent = `${answered} / ${questions.length}`;
+      const pct = questions.length > 0 ? Math.round((answered / questions.length) * 100) : 0;
+      document.getElementById('quiz-progress-fill').style.width = `${pct}%`;
+      document.getElementById('btn-quiz-submit').disabled = answered < questions.length;
+    }
+
+    function renderQuiz(state) {
+      document.getElementById('quiz-progress').textContent = `Calibrage · ${state.quiz.doneCount}/${state.quiz.totalCount} prêts`;
+      const container = document.getElementById('quiz-container');
+      const waitBox = document.getElementById('quiz-wait-box');
+      const waitList = document.getElementById('quiz-wait-list');
+      const sticky = document.getElementById('quiz-sticky');
+
+      if (state.quiz.submitted) {
+        container.style.display = 'none';
+        sticky.style.display = 'none';
+        waitBox.style.display = 'block';
+        document.getElementById('quiz-answered').textContent = '8 / 8';
+        document.getElementById('quiz-progress-fill').style.width = '100%';
+      } else {
+        container.style.display = 'flex';
+        sticky.style.display = 'block';
+        waitBox.style.display = 'none';
+
+        // Construit le DOM une seule fois pour éviter les sauts au tap et aux broadcasts
+        if (builtQuizKey !== uiKey) {
+          builtQuizKey = uiKey;
+          container.innerHTML = '';
+          quizOptionGroups.clear();
+
+          state.quiz.questions.forEach((q, idx) => {
+            const block = document.createElement('div');
+            block.className = 'quiz-item';
+            block.dataset.qid = q.id;
+
+            const num = document.createElement('div');
+            num.className = 'quiz-num';
+            num.textContent = `QUESTION ${idx + 1} / ${state.quiz.questions.length}`;
+            block.appendChild(num);
+
+            const qText = document.createElement('div');
+            qText.className = 'quiz-q';
+            qText.textContent = q.q;
+            block.appendChild(qText);
+
+            const opts = document.createElement('div');
+            opts.className = 'quiz-opts';
+            const btns = [];
+
+            for (const opt of q.options) {
+              const b = document.createElement('button');
+              b.className = 'quiz-opt';
+              b.textContent = opt;
+              b.addEventListener('click', () => {
+                unlockAudio();
+                playSfx('quizPop');
+                flashTapBrackets(b);
+                quizDraft[q.id] = opt;
+                btns.forEach((other) => other.classList.toggle('selected', other === b));
+                block.classList.add('answered');
+                updateQuizProgressUi(state.quiz.questions);
+
+                // Auto-scroll doux vers la prochaine question non répondue
+                const nextUnanswered = state.quiz.questions.slice(idx + 1).find((nq) => !quizDraft[nq.id]);
+                if (nextUnanswered) {
+                  const target = container.querySelector(`[data-qid="${nextUnanswered.id}"]`);
+                  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              });
+              opts.appendChild(b);
+              btns.push(b);
+            }
+            quizOptionGroups.set(q.id, { block, btns });
+            block.appendChild(opts);
+            container.appendChild(block);
+          });
+        }
+        updateQuizProgressUi(state.quiz.questions);
+      }
+
+      // Liste des joueurs (utile pour l'hôte si quelqu'un passe hors ligne)
+      waitList.innerHTML = '';
+      if (state.quiz.submitted || state.me.isHost) {
+        for (const p of state.players) {
+          const row = document.createElement('div');
+          row.className = 'quiz-wait-row';
+          const left = document.createElement('span');
+          left.textContent = p.connected ? p.pseudo : `${p.pseudo} · hors ligne`;
+          row.appendChild(left);
+
+          const right = document.createElement('div');
+          right.style.display = 'flex';
+          right.style.alignItems = 'center';
+          right.style.gap = '6px';
+
+          const status = document.createElement('span');
+          status.className = 'label';
+          status.style.color = p.quizDone ? 'var(--accent)' : 'var(--muted)';
+          status.textContent = p.quizDone ? 'PRÊT' : 'EN COURS';
+          right.appendChild(status);
+
+          if (state.me.isHost && !p.connected && p.id !== state.me.id) {
+            const kick = document.createElement('button');
+            kick.className = 'kick-btn';
+            kick.textContent = '✕';
+            kick.title = `Retirer ${p.pseudo}`;
+            kick.addEventListener('click', () => socket.emit('kick_player', { playerId: p.id }));
+            right.appendChild(kick);
+          }
+          row.appendChild(right);
+          waitList.appendChild(row);
+        }
+        if (!state.quiz.submitted && state.me.isHost) {
+          const offlinePresent = state.players.some((p) => !p.connected && p.id !== state.me.id);
+          waitBox.style.display = offlinePresent ? 'block' : 'none';
+        }
+      }
+    }
+
+    function runMissionBrief(state) {
+      clearIntroTimers();
+      const titleEl = document.getElementById('mission-title');
+      const countEl = document.getElementById('mission-count');
+      const subEl = document.getElementById('mission-sub');
+      const barEl = document.getElementById('mission-bar-fill');
+
+      const duration = state.phaseDuration || 4350;
+      const endsAt = state.endsAt || (Date.now() + clockOffset + duration);
+      const startedAt = endsAt - duration;
+
+      titleEl.textContent = 'Mission secrète en cours';
+      countEl.textContent = '';
+      countEl.className = 'mission-count';
+      subEl.textContent = 'Initialisation du dossier';
+      barEl.style.width = '0%';
+
+      const scheduleAudio = (targetMs, sfx) => {
+        const delay = (startedAt + targetMs) - (Date.now() + clockOffset);
+        if (delay >= 0) introTimers.push(setTimeout(() => playSfx(sfx), delay));
+      };
+      scheduleAudio(1000, 'tick');
+      scheduleAudio(1750, 'tick');
+      scheduleAudio(2500, 'tick');
+      scheduleAudio(3250, 'impact');
+
+      let lastStep = -1;
+      const frame = () => {
+        if (!currentState || currentState.phase !== 'MISSION_BRIEF') return;
+        const now = Date.now() + clockOffset;
+        const elapsed = Math.max(0, Math.min(duration, now - startedAt));
+        const pct = Math.round((elapsed / duration) * 100);
+        barEl.style.width = `${pct}%`;
+
+        let step = 0;
+        if (elapsed >= 3250) step = 4;
+        else if (elapsed >= 2500) step = 3;
+        else if (elapsed >= 1750) step = 2;
+        else if (elapsed >= 1000) step = 1;
+
+        if (step !== lastStep) {
+          lastStep = step;
+          if (step >= 1 && step <= 3) {
+            countEl.className = 'mission-count';
+            void countEl.offsetWidth;
+            countEl.textContent = String(step);
+            countEl.classList.add('pop');
+            subEl.textContent = 'Ouverture imminente';
+            if (step === 3) {
+              document.body.classList.remove('glitch');
+              void document.body.offsetWidth;
+              document.body.classList.add('glitch');
+            }
+          } else if (step === 4) {
+            titleEl.textContent = 'Dossier prêt';
+            countEl.className = 'mission-count granted pop';
+            countEl.textContent = 'ACCÈS AUTORISÉ';
+            subEl.textContent = 'Consulte ton identité';
+          }
+        }
+
+        if (elapsed < duration) introRaf = requestAnimationFrame(frame);
+      };
+      introRaf = requestAnimationFrame(frame);
+    }
+
+    function renderRoleReveal(state) {
+      const rr = state.roleReveal;
+      document.getElementById('reveal-round-label').textContent = `Manche ${rr.roundNumber}`;
+      const badge = document.getElementById('reveal-badge');
+      badge.textContent = rr.isSpecial5 ? 'MANCHE SPÉCIALE' : (rr.relanced ? 'RÔLES REDISTRIBUÉS' : '');
+
+      const card = document.getElementById('dossier-card');
+      const stamp = document.getElementById('dossier-stamp');
+      const roleEl = document.getElementById('dossier-role');
+      const descEl = document.getElementById('dossier-desc');
+      const alliesEl = document.getElementById('dossier-allies');
+
+      if (!state.me.alive) {
+        card.classList.remove('masked');
+        stamp.textContent = 'Éliminé';
+        roleEl.textContent = 'SPECTATEUR';
+        descEl.style.display = 'block';
+        descEl.textContent = 'Tu suis la manche en silence.';
+        alliesEl.style.display = 'none';
+      } else if (!dossierRevealed) {
+        card.classList.add('masked');
+        stamp.textContent = 'Dossier confidentiel';
+        roleEl.textContent = 'Appuie pour révéler';
+        descEl.style.display = 'none';
+        alliesEl.style.display = 'none';
+      } else {
+        card.classList.remove('masked');
+        const map = {
+          KILLER: {
+            label: 'TUEUR',
+            desc: rr.isSpecial5
+              ? 'Choisis 2 cibles distinctes : les 5 joueurs voteront pour en éliminer une.'
+              : 'Choisis 1 cible à éliminer. Au verdict, tu peux chasser un Détective — attention, si tu te trompes, tu es éliminé !'
+          },
+          COMPLICE: {
+            label: 'COMPLICE',
+            desc: `Défends le Tueur sans te faire repérer : tu es éliminé s’il tombe. Ton pari secret à la sentence est une couverture sans gain de ${ICON_SHIELD}.`
+          },
+          DETECTIVE: {
+            label: 'DÉTECTIVE',
+            desc: 'Scanne un joueur à l’ouverture pour découvrir son rôle exact. Attention : si le Tueur te démasque lors de sa chasse au verdict, tu es éliminé.'
+          },
+          CIVIL: {
+            label: 'CIVIL',
+            desc: rr.isSpecial5
+              ? 'Débat court de 45 s puis vote éliminatoire entre les 2 cibles.'
+              : `Protège-toi avec un ${ICON_SHIELD} si tu le souhaites — rien n’est obligatoire. Parie sur le Tueur à la sentence pour gagner un ${ICON_SHIELD}.`
+          }
+        };
+        const info = map[rr.myRole] || map.CIVIL;
+        stamp.textContent = 'Identité confirmée';
+        roleEl.textContent = info.label;
+        descEl.style.display = 'block';
+        descEl.innerHTML = info.desc;
+
+        if (rr.myRole === 'KILLER' && !rr.isSpecial5 && rr.compliceIds?.length) {
+          alliesEl.style.display = 'block';
+          alliesEl.textContent = `Alliés : ${rr.compliceIds.map(pseudoOf).join(', ')}`;
+        } else if (rr.myRole === 'COMPLICE' && rr.killerId) {
+          const coComplices = (rr.compliceIds || []).filter((id) => id !== state.me.id).map(pseudoOf);
+          alliesEl.style.display = 'block';
+          alliesEl.textContent = coComplices.length > 0
+            ? `Tueur : ${pseudoOf(rr.killerId)} · Co-complices : ${coComplices.join(', ')}`
+            : `Tueur : ${pseudoOf(rr.killerId)}`;
+        } else {
+          alliesEl.style.display = 'none';
+        }
+      }
+
+      document.getElementById('btn-start-round').style.display = state.me.isHost ? 'block' : 'none';
+      document.getElementById('reveal-wait').style.display = state.me.isHost ? 'none' : 'block';
+    }
+
+    function runIntroAnimation(state) {
+      clearIntroTimers();
+      const clock = document.getElementById('intro-clock');
+      const centi = document.getElementById('intro-centi');
+      const arc = document.getElementById('intro-ring-arc');
+      const reticle = document.getElementById('intro-reticle');
+      const laser = document.getElementById('intro-laser');
+      const sub = document.getElementById('intro-sub');
+
+      laser.classList.remove('fire');
+      clock.classList.remove('glitch-text');
+      const duration = state.phaseDuration || 4400;
+      const holdMs = 1000;
+      const dropEndMs = holdMs + 1750;
+      const tickEndMs = dropEndMs + 1200;
+      const endsAt = state.endsAt || (Date.now() + clockOffset + duration);
+      const startedAt = endsAt - duration;
+
+      // Audio synchronisé après 1 s de pause sur 1:45
+      const scheduleAudio = (targetMs, sfx) => {
+        const delay = (startedAt + targetMs) - (Date.now() + clockOffset);
+        if (delay >= 0) introTimers.push(setTimeout(() => playSfx(sfx), delay));
+      };
+      scheduleAudio(holdMs + 40, 'drop');
+      scheduleAudio(dropEndMs, 'tick');
+      scheduleAudio(dropEndMs + 400, 'tick');
+      scheduleAudio(dropEndMs + 800, 'tick');
+      scheduleAudio(tickEndMs, 'impact');
+
+      let lastIntStep = -1;
+
+      const frame = () => {
+        if (!currentState || currentState.phase !== 'INTRO') return;
+        const now = Date.now() + clockOffset;
+        const elapsed = Math.max(0, Math.min(duration, now - startedAt));
+
+        let displaySec = 105;
+        let subText = 'SURSIS';
+        let ringRatio = 1;
+
+        if (elapsed < holdMs) {
+          // Pause nette d'1 seconde sur 1:45.00 avant la chute
+          displaySec = 105;
+          subText = 'SURSIS';
+          ringRatio = 1;
+          reticle.style.transform = 'scale(1.06)';
+        } else if (elapsed < dropEndMs) {
+          // Chute rapide en easeOutCubic de 1:45.00 → 0:03.00
+          const t = (elapsed - holdMs) / 1750;
+          const eased = 1 - Math.pow(1 - t, 3);
+          displaySec = 105 - (102 * eased);
+          subText = 'VERROUILLAGE CHRONO';
+          ringRatio = 1 - (elapsed - holdMs) / (duration - holdMs);
+          const scale = 1.06 - 0.06 * eased;
+          reticle.style.transform = `scale(${scale.toFixed(3)})`;
+        } else if (elapsed < tickEndMs) {
+          // 3 impacts nets synchronisés : 0:03 → 0:02 → 0:01
+          const step = Math.floor((elapsed - dropEndMs) / 400); // 0, 1, 2
+          displaySec = Math.max(1, 3 - step);
+          subText = `OUVERTURE DANS ${displaySec}`;
+          ringRatio = 1 - (elapsed - holdMs) / (duration - holdMs);
+          const innerT = ((elapsed - dropEndMs) % 400) / 400;
+          reticle.style.transform = `scale(${(1 - innerT * 0.08).toFixed(3)})`;
+          if (step !== lastIntStep) {
+            lastIntStep = step;
+            clock.classList.add('glitch-text');
+            document.body.classList.remove('glitch');
+            void document.body.offsetWidth;
+            document.body.classList.add('glitch');
+            setTimeout(() => clock.classList.remove('glitch-text'), 120);
+          }
+        } else {
+          // 0:00 + filet rose horizontal 1 px
+          displaySec = 0;
+          subText = 'PRÊT';
+          ringRatio = 0;
+          reticle.style.transform = 'scale(0.86)';
+          if (lastIntStep !== 99) {
+            lastIntStep = 99;
+            laser.classList.add('fire');
+          }
+        }
+
+        const whole = Math.floor(displaySec);
+        const cs = Math.floor((displaySec - whole) * 100);
+        clock.textContent = fmtSec(whole);
+        centi.textContent = elapsed >= holdMs && elapsed < dropEndMs ? `.${String(cs).padStart(2, '0')}` : '.00';
+        arc.style.strokeDashoffset = String(INTRO_CIRC * (1 - Math.max(0, Math.min(1, ringRatio))));
+        sub.textContent = subText;
+
+        if (elapsed < duration) {
+          introRaf = requestAnimationFrame(frame);
+        }
+      };
+      introRaf = requestAnimationFrame(frame);
+    }
+
+    function renderOpening(state) {
+      const op = state.opening;
+      const roleEl = document.getElementById('opening-role');
+      const descEl = document.getElementById('opening-desc');
+      const scanBox = document.getElementById('opening-scan-result');
+      const grid = document.getElementById('opening-grid');
+      const sticky = document.getElementById('opening-sticky');
+      const lockBtn = document.getElementById('btn-opening-lock');
+      const waitEl = document.getElementById('opening-wait');
+      const card = document.getElementById('opening-card');
+
+      if (op.myScan) {
+        scanBox.style.display = 'flex';
+        scanBox.innerHTML = '';
+        const lbl = document.createElement('span');
+        lbl.className = 'label';
+        lbl.textContent = 'Résultat du scan';
+        const roleNames = {
+          KILLER: 'Tueur',
+          COMPLICE: 'Complice',
+          DETECTIVE: 'Détective',
+          CIVIL: 'Civil'
+        };
+        const val = document.createElement('span');
+        val.className = 'clue-answer';
+        val.textContent = `${op.myScan.pseudo} est ${roleNames[op.myScan.role] || op.myScan.role}.`;
+        scanBox.appendChild(lbl);
+        scanBox.appendChild(val);
+
+        if (lastScanShownForKey !== uiKey) {
+          lastScanShownForKey = uiKey;
+          card.classList.remove('scan-line');
+          void card.offsetWidth; // Reflow pour garantir le rejeu de l'animation
+          card.classList.add('scan-line');
+        }
+      } else {
+        scanBox.style.display = 'none';
+        card.classList.remove('scan-line');
+      }
+
+      if (!state.me.alive) {
+        roleEl.textContent = 'SPECTATEUR';
+        descEl.textContent = 'Tu es éliminé. Silence IRL.';
+        grid.innerHTML = '';
+        sticky.style.display = 'none';
+        waitEl.style.display = 'none';
+        return;
+      }
+
+      roleEl.textContent = op.myRole === 'KILLER' ? 'TUEUR' : op.myRole === 'COMPLICE' ? 'COMPLICE' : op.myRole === 'DETECTIVE' ? 'DÉTECTIVE' : 'CIVIL';
+
+      // Textes volontairement courts et de gabarit similaire (anti-triche IRL)
+      if (op.myRole === 'KILLER') {
+        descEl.textContent = state.isSpecial5
+          ? 'Sélectionne 2 cibles distinctes puis verrouille.'
+          : (op.compliceIds.length ? `Choisis 1 Cible · alliés : ${op.compliceIds.map(pseudoOf).join(', ')}.` : 'Sélectionne 1 Cible puis verrouille.');
+      } else if (op.myRole === 'COMPLICE') {
+        const coComplices = (op.compliceIds || []).filter((id) => id !== state.me.id).map(pseudoOf);
+        descEl.textContent = coComplices.length > 0
+          ? `Qui aimerais-tu voir mourir à ce tour ? · Tueur : ${pseudoOf(op.killerId)} · Co-complices : ${coComplices.join(', ')}`
+          : `Qui aimerais-tu voir mourir à ce tour ? · Tueur : ${pseudoOf(op.killerId)}`;
+      } else if (op.myRole === 'DETECTIVE') {
+        descEl.textContent = 'Sélectionne 1 joueur à scanner puis verrouille.';
+      } else {
+        descEl.textContent = 'Qui aimerais-tu voir mourir à ce tour ?';
+      }
+
+      const maxPick = op.myRole === 'KILLER' && state.isSpecial5 ? 2 : 1;
+
+      if (builtOpeningKey !== uiKey) {
+        builtOpeningKey = uiKey;
+        grid.innerHTML = '';
+        const visiblePlayers = state.players.filter((p) => p.id !== state.me.id);
+        grid.classList.toggle('cols-3', visiblePlayers.length >= 11);
+        openingTiles.clear();
+        for (const p of visiblePlayers) {
+          const tile = createTileElement(p, (id) => {
+            if (!currentState || currentState.opening?.locked) return;
+            const mp = currentState.opening.myRole === 'KILLER' && currentState.isSpecial5 ? 2 : 1;
+            if (mp === 1) selectedOpening = [id];
+            else {
+              if (selectedOpening.includes(id)) selectedOpening = selectedOpening.filter((x) => x !== id);
+              else if (selectedOpening.length < 2) selectedOpening.push(id);
+              else selectedOpening = [selectedOpening[1], id];
+            }
+            updateOpeningTiles(currentState);
+          });
+          openingTiles.set(p.id, tile);
+          grid.appendChild(tile);
+        }
+      }
+
+      updateOpeningTiles(state);
+      sticky.style.display = op.locked ? 'none' : 'block';
+      lockBtn.disabled = selectedOpening.length !== maxPick;
+      waitEl.style.display = op.locked ? 'block' : 'none';
+    }
+
+    function updateOpeningTiles(state) {
+      const op = state.opening;
+      const maxPick = op.myRole === 'KILLER' && state.isSpecial5 ? 2 : 1;
+      const lockedIds = op.locked
+        ? (op.myTargets?.length ? op.myTargets : [op.myChoice].filter(Boolean))
+        : selectedOpening;
+
+      for (const p of state.players) {
+        const tile = openingTiles.get(p.id);
+        if (!tile) continue;
+        const disabled = op.locked
+          || !p.alive
+          || p.id === state.me.id
+          || (op.myRole === 'KILLER' && !state.isSpecial5 && op.compliceIds.includes(p.id));
+        updateTileElement(tile, p, lockedIds.includes(p.id), disabled);
+      }
+      document.getElementById('btn-opening-lock').disabled = selectedOpening.length !== maxPick;
+    }
+
+    function renderShield(state) {
+      const sw = state.shieldWindow;
+      const btnP = document.getElementById('btn-shield-protect');
+      const btnPass = document.getElementById('btn-shield-pass');
+      const wait = document.getElementById('shield-wait');
+
+      btnP.disabled = !state.me.alive || state.me.shields < 1 || Boolean(sw.myChoice);
+      btnPass.disabled = !state.me.alive || Boolean(sw.myChoice);
+      wait.style.display = sw.myChoice ? 'block' : 'none';
+    }
+
+    function renderRewind(state, phaseChanged) {
+      const used = state.rewind.shieldsUsed.map(pseudoOf);
+      const rwEl = document.getElementById('rewind-text');
+      rwEl.innerHTML = '';
+      rwEl.appendChild(document.createTextNode(`${pseudoOf(state.rewind.targetId)} s'est protégé. `));
+      rwEl.insertAdjacentHTML('beforeend', ICON_SHIELD);
+      rwEl.appendChild(document.createTextNode(` consommés : ${used.join(', ')}.`));
+
+      document.getElementById('btn-rewind-continue').style.display = state.me.isHost ? 'block' : 'none';
+      document.getElementById('rewind-wait').style.display = state.me.isHost ? 'none' : 'block';
+
+      if (phaseChanged) {
+        const clock = document.getElementById('rewind-clock');
+        const start = performance.now();
+        const anim = (now) => {
+          const t = Math.min(1, (now - start) / 400);
+          const val = Math.round(15 + (105 - 15) * t);
+          clock.textContent = fmtSec(val);
+          if (t < 1) rewindRaf = requestAnimationFrame(anim);
+          else {
+            clock.textContent = '1:45';
+            document.body.classList.remove('glitch');
+            void document.body.offsetWidth;
+            document.body.classList.add('glitch');
+          }
+        };
+        rewindRaf = requestAnimationFrame(anim);
+      }
+    }
+
+    function renderDebate(state) {
+      const d = state.debate;
+      const hero = document.getElementById('debate-target-hero');
+      const kicker = document.getElementById('debate-kicker');
+      const banner = document.getElementById('debate-banner');
+      const targetSub = document.getElementById('debate-target-sub');
+      const metaGrid = document.getElementById('debate-meta-grid');
+      const shieldsEl = document.getElementById('debate-shields');
+      const wishesRow = document.getElementById('debate-death-wishes-row');
+      const wishesEl = document.getElementById('debate-death-wishes');
+      const pubBox = document.getElementById('debate-public-clue');
+      const clueQ = document.getElementById('debate-clue-q');
+      const clueA = document.getElementById('debate-clue-a');
+      const irlPaid = document.getElementById('debate-irl-paid');
+      const trigBtn = document.getElementById('btn-irl-trigger');
+      const buyBtn = document.getElementById('btn-irl-buy');
+      const openBtn = document.getElementById('btn-irl-open');
+      const buzzBtn = document.getElementById('btn-buzz');
+
+      if (d.isSpecial5) {
+        const amTarget = d.targetIds.includes(state.me.id);
+        hero.classList.toggle('is-me', amTarget);
+        kicker.textContent = amTarget ? 'Duel spécial' : 'Manche spéciale';
+        banner.textContent = amTarget
+          ? 'Défendez-vous'
+          : d.targetIds.map(pseudoOf).join(' vs ');
+        targetSub.style.display = 'block';
+        targetSub.textContent = amTarget
+          ? 'Convainquez la table avant le vote.'
+          : 'Écoutez les défenses avant le vote.';
+        metaGrid.style.display = 'none';
+        pubBox.style.display = 'none';
+        irlPaid.style.display = 'none';
+        trigBtn.style.display = 'none';
+        buyBtn.style.display = 'none';
+        openBtn.style.display = 'none';
+        buzzBtn.style.display = 'none';
+        return;
+      }
+
+      hero.classList.toggle('is-me', d.isTarget);
+      kicker.textContent = d.isTarget ? 'Tu es visé' : 'En sursis';
+      banner.textContent = d.isTarget ? 'Tu es la cible' : pseudoOf(d.targetId);
+      targetSub.style.display = 'none';
+      metaGrid.style.display = 'grid';
+
+      const usedNames = d.shieldsUsed.map(pseudoOf);
+      shieldsEl.innerHTML = '';
+      if (usedNames.length > 0) {
+        shieldsEl.insertAdjacentHTML('beforeend', ICON_SHIELD);
+        const label = usedNames.length > 1 ? 'posés' : 'posé';
+        shieldsEl.appendChild(document.createTextNode(`${label} : ${usedNames.join(', ')}`));
+      } else {
+        shieldsEl.appendChild(document.createTextNode('Aucun '));
+        shieldsEl.insertAdjacentHTML('beforeend', ICON_SHIELD);
+        shieldsEl.appendChild(document.createTextNode(' posé'));
+      }
+
+      const wc = d.deathWishesCount || 0;
+      const targetName = pseudoOf(d.targetId);
+      wishesRow.style.display = 'flex';
+      if (wc === 0) {
+        wishesEl.textContent = d.isTarget
+          ? 'Personne ne te voulait mort'
+          : `Personne ne voulait la mort de ${targetName}`;
+      } else {
+        const who = wc > 1 ? `${wc} joueurs voulaient` : '1 joueur voulait';
+        wishesEl.textContent = d.isTarget
+          ? `${who} te voir mort`
+          : `${who} voir ${targetName} mort`;
+      }
+
+      if (d.publicClue) {
+        pubBox.style.display = 'flex';
+        clueQ.textContent = d.publicClue.q;
+        clueA.textContent = d.publicClue.answer;
+      } else {
+        pubBox.style.display = 'none';
+      }
+
+      if (d.irlClueTriggered && !d.isTarget) {
+        irlPaid.style.display = 'block';
+        irlPaid.textContent = `${pseudoOf(d.targetId)} a payé l’indice IRL.`;
+      } else {
+        irlPaid.style.display = 'none';
+      }
+
+      if (d.irlClue && d.hasSeenIrlClue) {
+        currentIrlClue = d.irlClue;
+        openBtn.style.display = 'block';
+      } else {
+        openBtn.style.display = 'none';
+      }
+
+      const showTrig = !d.isSpecial5 && state.me.alive && d.isTarget && !d.irlClueTriggered;
+      const showBuy = !d.isSpecial5 && state.me.alive && !d.isTarget && d.irlClueTriggered && !d.hasSeenIrlClue;
+
+      trigBtn.style.display = showTrig ? 'inline-flex' : 'none';
+      trigBtn.disabled = !d.canTriggerIrl;
+
+      buyBtn.style.display = showBuy ? 'inline-flex' : 'none';
+      buyBtn.disabled = !d.canBuyIrl;
+
+      buzzBtn.style.display = d.isTarget ? 'block' : 'none';
+    }
+
+    function renderVerdict(state) {
+      const v = state.verdict;
+      const roleEl = document.getElementById('verdict-role');
+      const descEl = document.getElementById('verdict-desc');
+      const cluesWrap = document.getElementById('verdict-clues');
+      const pubBox = document.getElementById('verdict-public-clue');
+      const irlBtn = document.getElementById('btn-verdict-irl-open');
+      const grid = document.getElementById('verdict-grid');
+      const skipBtn = document.getElementById('btn-killer-skip');
+      const sticky = document.getElementById('verdict-sticky');
+      const lockBtn = document.getElementById('btn-verdict-lock');
+      const waitEl = document.getElementById('verdict-wait');
+
+      // Indices rappelés pendant le Verdict !
+      if (!v.isSpecial5 && (v.publicClue || (v.irlClue && v.hasSeenIrlClue))) {
+        cluesWrap.style.display = 'flex';
+        if (v.publicClue) {
+          pubBox.style.display = 'flex';
+          renderClueContent(pubBox, 'Indice public du Tueur', v.publicClue);
+        } else {
+          pubBox.style.display = 'none';
+        }
+        if (v.irlClue && v.hasSeenIrlClue) {
+          currentIrlClue = v.irlClue;
+          irlBtn.style.display = 'block';
+        } else {
+          irlBtn.style.display = 'none';
+        }
+      } else {
+        cluesWrap.style.display = 'none';
+      }
+
+      skipBtn.style.display = 'none';
+
+      if (v.verdictRole === 'SPECTATOR') {
+        roleEl.textContent = 'SPECTATEUR';
+        descEl.textContent = 'Vote en cours.';
+        grid.innerHTML = '';
+        sticky.style.display = 'none';
+        waitEl.style.display = 'none';
+        return;
+      }
+
+      const key = `${uiKey}:${v.verdictRole}:${v.hasDetectives ? 'D' : 'ND'}`;
+
+      if (v.verdictRole === 'SPECIAL_VOTER') {
+        roleEl.textContent = 'VOTE ÉLIMINATOIRE';
+        descEl.textContent = 'Les 5 joueurs votent pour éliminer une cible.';
+        if (builtVerdictKey !== key) {
+          builtVerdictKey = key;
+          grid.innerHTML = '';
+          grid.className = 'two-col';
+          verdictTiles.clear();
+          for (const tid of v.targetIds) {
+            const b = document.createElement('button');
+            b.className = 'player-tile';
+            b.style.textAlign = 'center';
+            b.style.alignItems = 'center';
+            b.style.padding = '20px 8px';
+            b.textContent = pseudoOf(tid);
+            b.addEventListener('click', () => {
+              if (!currentState || currentState.verdict?.locked) return;
+              unlockAudio();
+              playSfx('tap');
+              flashTapBrackets(b);
+              selectedVerdict = tid;
+              updateVerdictTiles(currentState);
+            });
+            verdictTiles.set(tid, b);
+            grid.appendChild(b);
+          }
+        }
+        updateVerdictTiles(state);
+        sticky.style.display = v.locked ? 'none' : 'block';
+        waitEl.style.display = v.locked ? 'block' : 'none';
+        return;
+      }
+
+      if (v.verdictRole === 'TARGET') {
+        roleEl.textContent = 'ACCUSATION FINALE';
+        descEl.textContent = 'Désigne qui est le Tueur.';
+      } else if (v.verdictRole === 'KILLER') {
+        if (v.hasDetectives) {
+          roleEl.textContent = 'CHASSE AU DÉTECTIVE';
+          descEl.innerHTML = `Tente de démasquer un Détective ou choisis Ne pas tenter. En cas d’erreur, élimination immédiate et aucun ${ICON_SHIELD} gagné.`;
+        } else {
+          roleEl.textContent = 'SENTENCE EN COURS';
+          descEl.textContent = 'Sélectionne un joueur puis verrouille.';
+        }
+      } else {
+        roleEl.textContent = 'PARI SECRET';
+        descEl.innerHTML = `Parie sur l’identité du Tueur pour gagner un ${ICON_SHIELD}.`;
+      }
+
+      if (builtVerdictKey !== key) {
+        builtVerdictKey = key;
+        const visiblePlayers = state.players.filter((p) => p.id !== state.me.id);
+        grid.innerHTML = '';
+        grid.className = visiblePlayers.length >= 11 ? 'player-grid cols-3' : 'player-grid';
+        verdictTiles.clear();
+        for (const p of visiblePlayers) {
+          const tile = createTileElement(p, (id) => {
+            if (!currentState || currentState.verdict?.locked) return;
+            selectedVerdict = id;
+            updateVerdictTiles(currentState);
+          });
+          verdictTiles.set(p.id, tile);
+          grid.appendChild(tile);
+        }
+      }
+
+      if (v.verdictRole === 'KILLER' && v.hasDetectives) {
+        skipBtn.style.display = 'block';
+        skipBtn.disabled = v.locked;
+      }
+
+      updateVerdictTiles(state);
+      sticky.style.display = v.locked ? 'none' : 'block';
+      lockBtn.disabled = !selectedVerdict;
+      waitEl.style.display = v.locked ? 'block' : 'none';
+    }
+
+    function updateVerdictTiles(state) {
+      const v = state.verdict;
+      if (v.verdictRole === 'SPECIAL_VOTER') {
+        const picked = v.locked ? v.myChoice : selectedVerdict;
+        for (const tid of v.targetIds) {
+          const b = verdictTiles.get(tid);
+          if (!b) continue;
+          b.classList.toggle('selected', picked === tid);
+          b.disabled = v.locked;
+        }
+        document.getElementById('btn-verdict-lock').disabled = !selectedVerdict;
+        return;
+      }
+
+      const picked = v.locked ? v.myChoice : selectedVerdict;
+      for (const p of state.players) {
+        const disabled = v.locked || !p.alive || p.id === state.me.id;
+        const t = verdictTiles.get(p.id);
+        if (t) updateTileElement(t, p, picked === p.id, disabled);
+      }
+
+      const skipBtn = document.getElementById('btn-killer-skip');
+      if (skipBtn) {
+        skipBtn.classList.toggle('selected', picked === 'NONE');
+        skipBtn.disabled = v.locked;
+      }
+
+      document.getElementById('btn-verdict-lock').disabled = !selectedVerdict;
+    }
+
+    function renderRecap(state) {
+      const r = state.recap;
+      document.getElementById('recap-stamp').textContent = r.title;
+      document.getElementById('recap-tagline').textContent = r.tagline || '';
+      const body = document.getElementById('recap-body');
+      body.innerHTML = '';
+      let cascadeIdx = 0;
+      const appendRecapCard = (card) => {
+        card.classList.add('cascade-item');
+        card.style.setProperty('--i', String(cascadeIdx++));
+        body.appendChild(card);
+      };
+
+      if (r.eliminatedDetails?.length) {
+        for (const el of r.eliminatedDetails) {
+          const card = document.createElement('div');
+          card.className = 'recap-item';
+          const top = document.createElement('div');
+          top.className = 'recap-item-top';
+          const who = document.createElement('span');
+          who.textContent = `☠️ ${el.pseudo}`;
+          const badge = document.createElement('span');
+          badge.className = 'recap-badge dead';
+          badge.textContent = el.status || 'MORT';
+          top.appendChild(who);
+          top.appendChild(badge);
+          const sub = document.createElement('div');
+          sub.className = 'recap-sub';
+          sub.textContent = el.reason;
+          card.appendChild(top);
+          card.appendChild(sub);
+          appendRecapCard(card);
+        }
+      }
+
+      if (r.killerReveal) {
+        const card = document.createElement('div');
+        card.className = 'recap-item neutral';
+        const top = document.createElement('div');
+        top.className = 'recap-item-top';
+        const who = document.createElement('span');
+        who.textContent = `🎭 Tueur · ${r.killerReveal.pseudo}`;
+        const badge = document.createElement('span');
+        badge.className = `recap-badge ${r.killerReveal.survived ? 'alive' : 'dead'}`;
+        badge.textContent = r.killerReveal.survived ? 'EN VIE' : 'MORT';
+        top.appendChild(who);
+        top.appendChild(badge);
+        card.appendChild(top);
+        if (r.killerReveal.complices?.length) {
+          const sub = document.createElement('div');
+          sub.className = 'recap-sub';
+          sub.textContent = `Complices : ${r.killerReveal.complices.join(', ')}`;
+          card.appendChild(sub);
+        }
+        appendRecapCard(card);
+      }
+
+      if (r.huntInfo && !r.huntInfo.success) {
+        const card = document.createElement('div');
+        card.className = 'recap-item neutral';
+        const top = document.createElement('div');
+        top.className = 'recap-item-top';
+        top.textContent = `💥 Chasse ratée sur ${r.huntInfo.targetPseudo}`;
+        const sub = document.createElement('div');
+        sub.className = 'recap-sub';
+        sub.innerHTML = `Aucun ${ICON_SHIELD} gagné.`;
+        card.appendChild(top);
+        card.appendChild(sub);
+        appendRecapCard(card);
+      }
+
+      if (!r.isSpecial5) {
+        const card = document.createElement('div');
+        card.className = `recap-item ${r.hasBetWinners ? 'win' : 'neutral'}`;
+        const top = document.createElement('div');
+        top.className = 'recap-item-top';
+        top.textContent = r.hasBetWinners
+          ? '🔮 Paris secrets validés'
+          : '🔮 Zéro pari juste';
+        const sub = document.createElement('div');
+        sub.className = 'recap-sub';
+        sub.textContent = r.hasBetWinners
+          ? 'Les gains ont été attribués en toute discrétion.'
+          : 'Personne n’a vu venir le Tueur cette fois.';
+        card.appendChild(top);
+        card.appendChild(sub);
+        appendRecapCard(card);
+      }
+
+      const rem = document.getElementById('recap-remaining');
+      rem.textContent = `${r.remainingCount} joueur${r.remainingCount > 1 ? 's' : ''} en vie`;
+
+      const nextBtn = document.getElementById('btn-recap-continue');
+      nextBtn.textContent = r.nextLabel || 'Continuer';
+      nextBtn.style.display = state.me.isHost ? 'block' : 'none';
+      document.getElementById('recap-wait').style.display = state.me.isHost ? 'none' : 'block';
+
+      if (r.doubleKO && lastKoRound !== state.roundNumber) {
+        lastKoRound = state.roundNumber;
+        playDoubleKo();
+      }
+    }
+
+    function renderDuel(state) {
+      const d = state.duel;
+      const count = d.playerIds.length;
+      document.getElementById('duel-stamp').textContent = count === 2 ? 'FACE-À-FACE' : `FACE-À-FACE · ${count}`;
+
+      const split = document.getElementById('duel-split');
+      split.innerHTML = '';
+      split.classList.toggle('multi', count > 2);
+      for (const pid of d.playerIds) {
+        const pane = document.createElement('div');
+        pane.className = `duel-pane${pid === state.me.id ? ' me' : ''}`;
+        pane.textContent = pseudoOf(pid);
+        split.appendChild(pane);
+      }
+
+      const desc = document.getElementById('duel-desc');
+      const opts = document.getElementById('duel-opts');
+      const sticky = document.getElementById('duel-sticky');
+      const lock = document.getElementById('btn-duel-lock');
+      const wait = document.getElementById('duel-wait');
+
+      if (!d.isDuelist) {
+        desc.textContent = `Manche ${d.roundNum} — Question : ${d.question.q}`;
+        opts.innerHTML = '';
+        sticky.style.display = 'none';
+        wait.style.display = 'none';
+        return;
+      }
+
+      desc.textContent = `Manche ${d.roundNum} — Devine la réponse de ${d.targetPseudo} : ${d.question.q}`;
+      if (builtDuelKey !== uiKey) {
+        builtDuelKey = uiKey;
+        opts.innerHTML = '';
+        duelButtons.clear();
+        for (const opt of d.question.options) {
+          const b = document.createElement('button');
+          b.className = 'quiz-opt';
+          b.textContent = opt;
+          b.addEventListener('click', () => {
+            if (!currentState || currentState.duel?.locked) return;
+            unlockAudio();
+            playSfx('tap');
+            flashTapBrackets(b);
+            selectedDuelOpt = opt;
+            duelButtons.forEach((btn, key) => btn.classList.toggle('selected', key === opt));
+            lock.disabled = false;
+          });
+          duelButtons.set(opt, b);
+          opts.appendChild(b);
+        }
+      }
+
+      const activeChoice = d.locked ? (d.myAnswer || selectedDuelOpt) : selectedDuelOpt;
+      duelButtons.forEach((btn, key) => {
+        btn.classList.toggle('selected', activeChoice === key);
+        btn.disabled = d.locked;
+      });
+      sticky.style.display = d.locked ? 'none' : 'block';
+      lock.disabled = !selectedDuelOpt;
+      wait.style.display = d.locked ? 'block' : 'none';
+    }
+
+    function renderDuelRecap(state) {
+      const dr = state.duelRecap;
+      document.getElementById('duel-recap-stamp').textContent = `MANCHE ${dr.roundNum} — ÉGALITÉ`;
+      document.getElementById('duel-recap-q').textContent = dr.question;
+      const rows = document.getElementById('duel-recap-rows');
+      rows.innerHTML = '';
+      for (const r of dr.results) {
+        const div = document.createElement('div');
+        div.className = 'clue-box compact';
+        const sec = r.elapsed < 999999 ? `${(r.elapsed / 1000).toFixed(2)} s` : 'hors délai';
+        div.textContent = `${r.pseudo} → ${r.guess || 'aucune'} · ${sec} · réponse de ${r.targetPseudo} : ${r.expected}`;
+        rows.appendChild(div);
+      }
+      document.getElementById('btn-duel-continue').style.display = state.me.isHost ? 'block' : 'none';
+      document.getElementById('duel-recap-wait').style.display = state.me.isHost ? 'none' : 'block';
+    }
+
+    function renderFinished(state) {
+      const f = state.finished;
+      const winners = f.winnerIds.map(pseudoOf).join(', ');
+      const topWinner = f.ranking.find((p) => f.winnerIds.includes(p.id));
+      document.getElementById('finished-winner-kicker').textContent = f.winnerIds.length > 1 ? 'Vainqueurs' : 'Vainqueur';
+      document.getElementById('finished-winner-name').textContent = winners;
+      document.getElementById('finished-winner-shields').innerHTML = `${ICON_SHIELD} ${topWinner ? topWinner.shields : 0}`;
+      document.getElementById('finished-stamp').textContent = `VICTOIRE : ${winners}`;
+
+      const duelBox = document.getElementById('finished-duel');
+      if (f.duelSummary) {
+        duelBox.style.display = 'flex';
+        duelBox.innerHTML = '';
+        const l = document.createElement('span');
+        l.className = 'label';
+        l.textContent = f.duelSummary.reason;
+        const q = document.createElement('span');
+        q.textContent = f.duelSummary.question;
+        duelBox.appendChild(l);
+        duelBox.appendChild(q);
+        for (const r of f.duelSummary.results) {
+          const p = document.createElement('span');
+          p.className = 'muted';
+          const sec = r.elapsed < 999999 ? `${(r.elapsed / 1000).toFixed(2)} s` : 'hors délai';
+          p.textContent = `${r.pseudo} → ${r.guess || 'aucune'} · ${sec} · ${r.targetPseudo} : ${r.expected}`;
+          duelBox.appendChild(p);
+        }
+      } else {
+        duelBox.style.display = 'none';
+      }
+
+      const rankBox = document.getElementById('finished-ranking');
+      rankBox.innerHTML = '';
+      f.ranking.forEach((p, idx) => {
+        const isWinner = f.winnerIds.includes(p.id);
+        const row = document.createElement('div');
+        row.className = `rank-row cascade-item${isWinner ? ' winner' : ''}`;
+        row.style.setProperty('--i', String(Math.min(idx, 10)));
+
+        const left = document.createElement('div');
+        left.className = 'rank-left';
+        const pos = document.createElement('span');
+        pos.className = 'rank-pos';
+        pos.textContent = `#${idx + 1}`;
+        const name = document.createElement('span');
+        name.className = 'rank-name';
+        name.textContent = p.pseudo;
+        left.appendChild(pos);
+        left.appendChild(name);
+
+        const right = document.createElement('div');
+        right.className = 'rank-right';
+        const shields = document.createElement('span');
+        shields.style.display = 'inline-flex';
+        shields.style.alignItems = 'center';
+        shields.style.gap = '4px';
+        shields.innerHTML = `${ICON_SHIELD} ${p.shields}`;
+        const status = document.createElement('span');
+        status.className = 'rank-status';
+        status.textContent = isWinner ? 'Vainqueur' : (p.alive ? 'Survivant' : 'Éliminé');
+        right.appendChild(shields);
+        right.appendChild(status);
+
+        row.appendChild(left);
+        row.appendChild(right);
+        rankBox.appendChild(row);
+      });
+
+      const titleBox = document.getElementById('finished-titles');
+      titleBox.innerHTML = '';
+      for (const t of f.titles) {
+        const line = document.createElement('div');
+        line.className = 'muted';
+        line.textContent = `${t.label} · ${t.pseudo} — ${t.value}`;
+        titleBox.appendChild(line);
+      }
+
+      document.getElementById('btn-play-again').style.display = state.me.isHost ? 'block' : 'none';
+      document.getElementById('finished-wait').style.display = state.me.isHost ? 'none' : 'block';
+    }
+
+    // Buzzer appui long (600 ms) anti-misclick
+    function cancelBuzzHold() {
+      if (buzzHoldTimer) { clearTimeout(buzzHoldTimer); buzzHoldTimer = null; }
+      if (buzzHoldRaf) { cancelAnimationFrame(buzzHoldRaf); buzzHoldRaf = null; }
+      const fill = document.getElementById('buzz-fill');
+      if (fill) fill.style.width = '0%';
+      const lbl = document.getElementById('buzz-label');
+      if (lbl) lbl.textContent = 'Maintenir pour buzzer';
+    }
+
+    function startBuzzHold(e) {
+      e.preventDefault();
+      if (!currentState || currentState.phase !== 'DEBATE' || !currentState.debate?.isTarget) return;
+      unlockAudio();
+      cancelBuzzHold();
+      buzzStartAt = performance.now();
+      const fill = document.getElementById('buzz-fill');
+      const lbl = document.getElementById('buzz-label');
+      lbl.textContent = 'Maintiens…';
+
+      const step = (now) => {
+        const p = Math.min(1, (now - buzzStartAt) / BUZZ_HOLD_MS);
+        fill.style.width = `${Math.round(p * 100)}%`;
+        if (p < 1) buzzHoldRaf = requestAnimationFrame(step);
+      };
+      buzzHoldRaf = requestAnimationFrame(step);
+
+      buzzHoldTimer = setTimeout(() => {
+        cancelBuzzHold();
+        playSfx('kick');
+        socket.emit('debate_buzz');
+      }, BUZZ_HOLD_MS);
+    }
+
+    // Events UI
+    const pseudoInput = document.getElementById('pseudo-input');
+    const codeInput = document.getElementById('code-input');
+    pseudoInput.value = localStorage.getItem(PSEUDO_KEY) || '';
+    if (urlRoom) codeInput.value = urlRoom.toUpperCase().slice(0, 5);
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      muted = !muted;
+      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      updateMuteBtn();
+      if (!muted) unlockAudio();
+    });
+
+    document.getElementById('btn-spec-toggle').addEventListener('click', () => {
+      const panel = document.getElementById('spec-panel');
+      const expanded = panel.classList.toggle('expanded');
+      document.getElementById('btn-spec-toggle').textContent = expanded ? 'Masquer' : 'Afficher';
+    });
+
+    document.getElementById('btn-create').addEventListener('click', () => {
+      unlockAudio(); requestWakeLock();
+      const pseudo = pseudoInput.value.trim();
+      localStorage.setItem(PSEUDO_KEY, pseudo);
+      socket.emit('create_room', { sessionId, pseudo });
+    });
+
+    document.getElementById('btn-join').addEventListener('click', () => {
+      unlockAudio(); requestWakeLock();
+      const pseudo = pseudoInput.value.trim();
+      const code = codeInput.value.trim().toUpperCase();
+      localStorage.setItem(PSEUDO_KEY, pseudo);
+      socket.emit('join_room', { sessionId, pseudo, code });
+    });
+
+    document.getElementById('btn-copy-link').addEventListener('click', async () => {
+      if (!currentState) return;
+      const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentState.code)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Lien copié !');
+      } catch (_) {
+        showToast(`Code : ${currentState.code}`);
+      }
+    });
+
+    document.getElementById('btn-open-rules').addEventListener('click', () => document.getElementById('rules-sheet').classList.add('open'));
+    document.getElementById('btn-open-rules-login').addEventListener('click', () => document.getElementById('rules-sheet').classList.add('open'));
+    document.getElementById('btn-rules-close').addEventListener('click', () => document.getElementById('rules-sheet').classList.remove('open'));
+    document.getElementById('rules-sheet').addEventListener('click', (e) => {
+      if (e.target.id === 'rules-sheet') document.getElementById('rules-sheet').classList.remove('open');
+    });
+
+    document.getElementById('btn-comp-minus').addEventListener('click', () => currentState && socket.emit('update_settings', { complices: currentState.settings.complices - 1 }));
+    document.getElementById('btn-comp-plus').addEventListener('click', () => currentState && socket.emit('update_settings', { complices: currentState.settings.complices + 1 }));
+    document.getElementById('btn-det-minus').addEventListener('click', () => currentState && socket.emit('update_settings', { detectifs: currentState.settings.detectifs - 1 }));
+    document.getElementById('btn-det-plus').addEventListener('click', () => currentState && socket.emit('update_settings', { detectifs: currentState.settings.detectifs + 1 }));
+    document.getElementById('btn-spectator-toggle').addEventListener('click', () => currentState && socket.emit('update_settings', { revealedSpectator: !currentState.settings.revealedSpectator }));
+    document.getElementById('btn-special5-toggle').addEventListener('click', () => currentState && socket.emit('update_settings', { special5Enabled: !currentState.settings.special5Enabled }));
+
+    document.getElementById('btn-start').addEventListener('click', () => { unlockAudio(); requestWakeLock(); socket.emit('start_game'); });
+    document.getElementById('btn-leave').addEventListener('click', () => socket.emit('leave_room'));
+
+    document.getElementById('btn-quiz-submit').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('quizSubmit');
+      document.getElementById('quiz-error').textContent = '';
+      socket.emit('submit_quiz', { answers: quizDraft });
+    });
+
+    document.getElementById('btn-splash-ok').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      const ov = document.getElementById('phase-splash');
+      if (ov.dataset.splashKey) dismissedSplashes.add(ov.dataset.splashKey);
+      closePhaseSplash();
+    });
+
+    document.getElementById('btn-rewind-continue').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      socket.emit('host_continue');
+    });
+    document.getElementById('btn-recap-continue').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      socket.emit('host_continue');
+    });
+    document.getElementById('btn-duel-continue').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      socket.emit('host_continue');
+    });
+
+    document.getElementById('dossier-card').addEventListener('click', () => {
+      if (!currentState || !currentState.me.alive) return;
+      unlockAudio();
+      playSfx('clack');
+      const card = document.getElementById('dossier-card');
+      card.classList.remove('flipping');
+      void card.offsetWidth;
+      card.classList.add('flipping');
+      // Bascule le contenu au milieu de la rotation 3D
+      setTimeout(() => {
+        dossierRevealed = !dossierRevealed;
+        if (currentState) renderRoleReveal(currentState);
+      }, 150);
+    });
+
+    document.getElementById('btn-start-round').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      socket.emit('start_round');
+    });
+
+    document.getElementById('btn-opening-lock').addEventListener('click', () => {
+      unlockAudio(); playSfx('tap');
+      flashLockWave(document.getElementById('opening-card'));
+      if (currentState?.isSpecial5 && currentState?.opening?.myRole === 'KILLER') {
+        socket.emit('opening_lock', { targetIds: selectedOpening });
+      } else {
+        socket.emit('opening_lock', { targetId: selectedOpening[0] });
+      }
+    });
+
+    document.getElementById('btn-shield-protect').addEventListener('click', () => {
+      unlockAudio(); playSfx('clack');
+      flashLockWave(document.getElementById('shield-card'));
+      socket.emit('shield_lock', { choice: 'PROTECT' });
+    });
+    document.getElementById('btn-shield-pass').addEventListener('click', () => {
+      unlockAudio(); playSfx('clack');
+      flashLockWave(document.getElementById('shield-card'));
+      socket.emit('shield_lock', { choice: 'PASS' });
+    });
+
+    document.getElementById('btn-irl-trigger').addEventListener('click', () => socket.emit('trigger_irl_clue'));
+    document.getElementById('btn-irl-buy').addEventListener('click', () => socket.emit('buy_irl_clue'));
+    document.getElementById('btn-irl-open').addEventListener('click', () => openIrlSheet(currentIrlClue));
+    document.getElementById('btn-verdict-irl-open').addEventListener('click', () => openIrlSheet(currentIrlClue));
+    document.getElementById('btn-irl-close').addEventListener('click', () => document.getElementById('irl-sheet').classList.remove('open'));
+    document.getElementById('irl-sheet').addEventListener('click', (e) => {
+      if (e.target.id === 'irl-sheet') document.getElementById('irl-sheet').classList.remove('open');
+    });
+
+    const buzzBtn = document.getElementById('btn-buzz');
+    buzzBtn.addEventListener('pointerdown', startBuzzHold);
+    buzzBtn.addEventListener('pointerup', cancelBuzzHold);
+    buzzBtn.addEventListener('pointerleave', cancelBuzzHold);
+    buzzBtn.addEventListener('pointercancel', cancelBuzzHold);
+
+    document.getElementById('btn-killer-skip').addEventListener('click', () => {
+      if (!currentState || currentState.verdict?.locked) return;
+      unlockAudio();
+      playSfx('tap');
+      flashTapBrackets(document.getElementById('btn-killer-skip'));
+      selectedVerdict = 'NONE';
+      updateVerdictTiles(currentState);
+    });
+
+    document.getElementById('btn-verdict-lock').addEventListener('click', () => {
+      unlockAudio(); playSfx('tap');
+      flashLockWave(document.getElementById('verdict-card'));
+      const v = currentState?.verdict;
+      if (v?.verdictRole === 'KILLER') {
+        const tryHunt = Boolean(v.hasDetectives && selectedVerdict && selectedVerdict !== 'NONE');
+        socket.emit('verdict_lock', {
+          huntAttempt: tryHunt,
+          huntTargetId: tryHunt ? selectedVerdict : null
+        });
+      } else {
+        socket.emit('verdict_lock', {
+          targetId: selectedVerdict
+        });
+      }
+    });
+
+    document.getElementById('btn-duel-lock').addEventListener('click', () => {
+      unlockAudio(); playSfx('tap');
+      socket.emit('duel_submit', { answer: selectedDuelOpt });
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+      unlockAudio();
+      socket.emit('play_again');
+    });
+
+    // Socket events
+    socket.on('connect', () => {
+      const savedRoom = localStorage.getItem(ROOM_KEY);
+      if (savedRoom) socket.emit('try_reconnect', { sessionId, code: savedRoom });
+    });
+
+    document.getElementById('btn-claim-host').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('clack');
+      socket.emit('claim_host');
+    });
+
+    socket.on('room_state', (state) => {
+      document.getElementById('login-error').textContent = '';
+      document.getElementById('lobby-error').textContent = '';
+      render(state);
+
+      if (state.phase === 'DEBATE' && state.debate?.hasSeenIrlClue && state.debate?.irlClue && autoOpenedIrlKey !== uiKey) {
+        autoOpenedIrlKey = uiKey;
+        openIrlSheet(state.debate.irlClue);
+      }
+    });
+
+    socket.on('sfx', (name) => playSfx(name));
+
+    socket.on('error_msg', (msg) => {
+      if (currentState?.phase === 'QUESTIONNAIRE') document.getElementById('quiz-error').textContent = msg;
+      else if (currentState?.phase === 'LOBBY') document.getElementById('lobby-error').textContent = msg;
+      else document.getElementById('login-error').textContent = msg;
+    });
+
+    function resetToLogin(msg) {
+      localStorage.removeItem(ROOM_KEY);
+      currentState = null;
+      uiKey = '';
+      autoOpenedIrlKey = '';
+      prevPhase = '';
+      lastLobbyIds = new Set();
+      document.getElementById('claim-host-bar').classList.remove('show');
+      stopLoops();
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('spec-panel').classList.remove('open');
+      showScreen('LOGIN');
+      if (msg) document.getElementById('login-error').textContent = msg;
+    }
+
+    document.getElementById('btn-cancel-game').addEventListener('click', () => {
+      if (!currentState?.me?.isHost) return;
+      document.getElementById('cancel-sheet').classList.add('open');
+    });
+    document.getElementById('btn-cancel-dismiss').addEventListener('click', () => {
+      document.getElementById('cancel-sheet').classList.remove('open');
+    });
+    document.getElementById('cancel-sheet').addEventListener('click', (e) => {
+      if (e.target.id === 'cancel-sheet') document.getElementById('cancel-sheet').classList.remove('open');
+    });
+    document.getElementById('btn-cancel-confirm').addEventListener('click', () => {
+      unlockAudio();
+      playSfx('kick');
+      document.getElementById('cancel-sheet').classList.remove('open');
+      socket.emit('cancel_game');
+    });
+
+    socket.on('game_cancelled', () => {
+      document.getElementById('cancel-sheet').classList.remove('open');
+      document.getElementById('irl-sheet').classList.remove('open');
+      closePhaseSplash();
+      showToast('Partie annulée par l’hôte.');
+    });
+
+    socket.on('session_expired', () => resetToLogin());
+    socket.on('left_room', () => resetToLogin());
+    socket.on('kicked', () => resetToLogin("Tu as été retiré de la salle par l'hôte."));
+  </script>
+</body>
+</html>
